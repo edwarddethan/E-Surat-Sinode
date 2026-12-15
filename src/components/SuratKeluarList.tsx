@@ -1,5 +1,14 @@
 import React, { useState, useRef } from 'react';
-import { SuratKeluar, SifatSurat, StatusSuratKeluar, User } from '../types';
+import {
+  SuratKeluar,
+  SuratMasuk,
+  SifatSurat,
+  StatusSuratKeluar,
+  User,
+  ADMIN_PENGETIK_NAMES,
+  getAdminPengetikDisplayName
+} from '../types';
+import { triggerAppNotification } from '../utils/notificationService';
 import GmitLogo from './GmitLogo';
 import { 
   Send, 
@@ -17,314 +26,31 @@ import {
   Sparkles,
   CheckCircle,
   FileEdit,
-  Trash2
+  Trash2,
+  Award,
+  Briefcase,
+  CheckSquare,
+  Megaphone,
+  Mail,
+  Info,
+  ExternalLink,
+  Archive,
+  ShieldCheck,
+  RotateCcw,
+  Link2,
+  ClipboardCheck
 } from 'lucide-react';
+import { 
+  LETTER_TEMPLATES, 
+  LetterTemplate, 
+  TemplateCategory, 
+  LetterFormatType, 
+  CATEGORY_LABELS 
+} from '../data/letterTemplates';
+import OfficialLetterSheet, { detectLetterFormat, formatIndonesianDate } from './OfficialLetterSheet';
 
-export interface LetterTemplate {
-  id: string;
-  name: string;
-  code: string;
-  penerima: string;
-  perihal: string;
-  sifat: SifatSurat;
-  ringkasan: string;
-  placeholderTips: string;
-  isStandard?: boolean;
-}
-
-export const LETTER_TEMPLATES: LetterTemplate[] = [
-  {
-    id: 'tmpl-gmit-resmi',
-    name: '1. Template Surat Dinas Resmi GMIT (Standar)',
-    code: '[INDEX]/GMIT/I/E/Jan/2026',
-    penerima: 'Pimpinan / Majelis Jemaat GMIT (Masing - masing)',
-    perihal: 'Undangan / Pemberitahuan Dinas Resmi',
-    sifat: 'BIASA',
-    isStandard: true,
-    ringkasan: `Salam damai dalam Kasih Yesus Kristus,
-Semoga kami menjumpai Bapak/Ibu dalam keadaan damai sejahtera.
-
-Sehubungan dengan agenda kegiatan pelayanan dinas gerejawi Majelis Sinode GMIT, dengan ini kami mengundang / memberitahukan pelaksanaan kegiatan yang akan dilaksanakan pada:
-
-Hari, Tanggal : Senin, 26 Januari 2026
-Waktu         : 09.00 WITA - Selesai
-Tempat        : Ruang Rapat Majelis Sinode GMIT
-
-Demikian penyampaian kami, atas perhatian dan kerja samanya, kami ucapkan terima kasih. Tuhan Yesus memberkati.`,
-    placeholderTips: 'Template standar resmi GMIT sesuai format fisik. Sesuaikan nomor surat, penerima, perihal, serta jadwal kegiatan.',
-  },
-  {
-    id: 'tmpl-pelimpahan-wewenang',
-    name: '2. Surat Pelimpahan Wewenang',
-    code: '090/[INDEX]/GMIT/VII/2026',
-    penerima: 'Sekretaris Majelis Sinode GMIT',
-    perihal: 'Pelimpahan Wewenang Penandatanganan Surat Administrasi Umum',
-    sifat: 'PENTING',
-    ringkasan: `Salam damai dalam Kasih Yesus Kristus,
-Semoga kami menjumpai Bapak/Ibu dalam keadaan damai sejahtera.
-
-Sehubungan dengan agenda perjalanan dinas luar daerah Ketua Majelis Sinode GMIT ke Wilayah Klasis Flores Timur sejak tanggal 16 hingga 22 Juli 2026, maka dengan ini melimpahkan wewenang penandatanganan surat-surat administratif yang bersifat rutin dan pelayanan umum kepada Sekretaris Majelis Sinode.
-
-Pelaksana tugas wajib berkoordinasi dan melaporkan setiap berkas yang ditandatangani segera setelah pimpinan kembali dari tugas.
-
-Demikian penyampaian kami, atas perhatian dan kerja samanya, kami ucapkan terima kasih. Tuhan Yesus memberkati.`,
-    placeholderTips: 'Ubah identitas penerima wewenang, rentang tanggal perjalanan dinas pimpinan, serta rincian batas wewenang yang dilimpahkan.',
-  },
-  {
-    id: 'tmpl-kuasa',
-    name: '3. Surat Kuasa',
-    code: '094/[INDEX]/GMIT/VII/2026',
-    penerima: 'Pimpinan Bank Pembangunan Daerah (BPD) NTT Cabang Utama Kupang',
-    perihal: 'Pemberian Kuasa Pengurusan Rekening Bank Operasional Sinode',
-    sifat: 'BIASA',
-    ringkasan: `Salam damai dalam Kasih Yesus Kristus,
-Semoga kami menjumpai Bapak/Ibu dalam keadaan damai sejahtera.
-
-Memberikan kuasa penuh kepada Budi Santoso, S.Kom. (Kepala Bidang IT & Komunikasi) untuk melakukan pengurusan administrasi pembukaan rekening operasional baru, pembaruan data spesimen tanda tangan, serta pengambilan buku tabungan dan token internet banking pada Bank Pembangunan Daerah (BPD) NTT Cabang Utama Kupang.
-
-Segala akibat hukum yang timbul dari tindakan pengurusan ini sepenuhnya menjadi tanggung jawab Pemberi Kuasa.
-
-Demikian penyampaian kami, atas perhatian dan kerja samanya, kami ucapkan terima kasih. Tuhan Yesus memberkati.`,
-    placeholderTips: 'Ubah identitas penerima kuasa, bank tujuan, dan rincian wewenang transaksi atau pengurusan.',
-  },
-  {
-    id: 'tmpl-keterangan',
-    name: '4. Surat Keterangan',
-    code: '800/[INDEX]/GMIT/VII/2026',
-    penerima: 'Kepada Pihak yang Berkepentingan',
-    perihal: 'Surat Keterangan Kinerja dan Loyalitas Pelayanan Pegawai',
-    sifat: 'BIASA',
-    ringkasan: `Salam damai dalam Kasih Yesus Kristus,
-Semoga kami menjumpai Bapak/Ibu dalam keadaan damai sejahtera.
-
-Menerangkan dengan sesungguhnya bahwa Saudari Indah Lestari, M.Pd. adalah benar pegawai aktif di lingkungan Kantor Sinode GMIT yang menjabat sebagai Kepala Bidang Umum & Kepegawaian sejak tahun 2018 sampai dengan sekarang.
-
-Selama bekerja, yang bersangkutan menunjukkan kinerja yang sangat baik, loyalitas tinggi, dan dedikasi penuh terhadap pelayanan gereja. Surat keterangan ini dikeluarkan untuk memenuhi persyaratan administrasi pengajuan beasiswa pendidikan lanjutan.
-
-Demikian penyampaian kami, atas perhatian dan kerja samanya, kami ucapkan terima kasih. Tuhan Yesus memberkati.`,
-    placeholderTips: 'Ubah identitas pegawai, jabatan, masa kerja, serta tujuan pembuatan surat keterangan.',
-  },
-  {
-    id: 'tmpl-pemberitahuan',
-    name: '5. Surat Pemberitahuan',
-    code: '005/[INDEX]/GMIT/VII/2026',
-    penerima: 'Segenap Ketua Majelis Klasis se-Sinode GMIT',
-    perihal: 'Pemberitahuan Pelaksanaan Sensus Data Jemaat dan Inventarisasi Aset Sinode',
-    sifat: 'BIASA',
-    ringkasan: `Salam damai dalam Kasih Yesus Kristus,
-Semoga kami menjumpai Bapak/Ibu dalam keadaan damai sejahtera.
-
-Diberitahukan dengan hormat bahwa Majelis Sinode GMIT akan menyelenggarakan kegiatan Sensus Data Jemaat Terintegrasi dan Inventarisasi Aset Fisik Klasis mulai tanggal 1 Agustus hingga 30 September 2026.
-
-Sehubungan dengan hal tersebut, dimohon agar seluruh Ketua Majelis Klasis dapat menginstruksikan kepada para Majelis Jemaat untuk mempersiapkan instrumen data yang telah dikirimkan serta berkoordinasi dengan tim verifikasi lapangan.
-
-Demikian penyampaian kami, atas perhatian dan kerja samanya, kami ucapkan terima kasih. Tuhan Yesus memberkati.`,
-    placeholderTips: 'Ubah target pengumuman, tanggal pelaksanaan program, serta dokumen pendukung yang perlu dipersiapkan.',
-  },
-  {
-    id: 'tmpl-permohonan',
-    name: '6. Surat Permohonan',
-    code: '020/[INDEX]/GMIT/VII/2026',
-    penerima: 'Kepala Dinas Pendidikan dan Kebudayaan Provinsi NTT',
-    perihal: 'Permohonan Izin Penggunaan Gedung Serbaguna untuk Pembukaan Sidang Klasis',
-    sifat: 'BIASA',
-    ringkasan: `Salam damai dalam Kasih Yesus Kristus,
-Semoga kami menjumpai Bapak/Ibu dalam keadaan damai sejahtera.
-
-Dalam rangka menyelenggarakan Sidang Klasis Kupang Tengah yang ke-XV, kami memohon kesediaan Bapak/Ibu untuk mengizinkan penggunaan Gedung Serbaguna Dinas Pendidikan Provinsi NTT sebagai lokasi ibadah pembukaan dan sidang pleno yang akan dilaksanakan pada:
-
-Hari, Tanggal : Kamis s.d. Sabtu, 20 - 22 Agustus 2026
-Waktu         : 08.00 WITA - Selesai
-Tempat        : Gedung Serbaguna Dinas Pendidikan Prov. NTT
-
-Seluruh biaya kebersihan dan penggunaan listrik selama kegiatan akan sepenuhnya ditanggung oleh panitia pelaksana.
-
-Demikian penyampaian kami, atas perhatian dan kerja samanya, kami ucapkan terima kasih. Tuhan Yesus memberkati.`,
-    placeholderTips: 'Ubah instansi yang dituju, nama fasilitas yang dipinjam, serta detail waktu dan tanggung jawab operasional.',
-  },
-  {
-    id: 'tmpl-tugas',
-    name: '7. Surat Tugas',
-    code: '820/[INDEX]/GMIT/VII/2026',
-    penerima: 'Rian Hidayat, S.H. (Kepala Seksi Hukum & Humas)',
-    perihal: 'Surat Tugas Pendampingan Hukum Kasus Sengketa Tanah Wakaf Jemaat',
-    sifat: 'PENTING',
-    ringkasan: `Salam damai dalam Kasih Yesus Kristus,
-Semoga kami menjumpai Bapak/Ibu dalam keadaan damai sejahtera.
-
-Ditugaskan kepada Rian Hidayat, S.H. untuk bertindak sebagai kuasa hukum perwakilan Kantor Sinode GMIT guna menghadiri persidangan mediasi sengketa batas tanah pelayanan jemaat di Pengadilan Negeri Kupang pada tanggal 23 Juli 2026.
-
-Penerima tugas diwajibkan untuk menjaga kepentingan hukum Sinode, berkoordinasi dengan pengurus jemaat setempat, serta menyampaikan laporan hasil sidang kepada Majelis Sinode Harian.
-
-Demikian penyampaian kami, atas perhatian dan kerja samanya, kami ucapkan terima kasih. Tuhan Yesus memberkati.`,
-    placeholderTips: 'Ubah nama petugas, rincian perkara hukum atau kegiatan pendampingan, lokasi, dan tanggal tugas.',
-  },
-  {
-    id: 'tmpl-rekomendasi',
-    name: '8. Surat Rekomendasi',
-    code: '[INDEX]/SRK/GMIT/VII/2026',
-    penerima: 'Christian Ndun (Jemaat GMIT Bethania Alakaman)',
-    perihal: 'Rekomendasi Melanjutkan Studi di STFT INTIM Makassar',
-    sifat: 'BIASA',
-    ringkasan: `Dari : Majelis Sinode GMIT, di Kupang.
-Diberikan kepada : Christian Ndun (Jemaat GMIT Bethania Alakaman)
-Untuk Keperluan : Melanjutkan studi di Fakultas Teologi di STFT INTIM Makassar.
-
-Keterangan :
-1. Rekomendasi ini diberikan berdasarkan Surat Rekomendasi dari Majelis Klasis Alor Tengah Selatan.
-2. Semua biaya studi ditanggung oleh yang bersangkutan.
-
-Tembusan :
-1. Majelis Klasis Harian Alor Tengah Selatan;
-2. Majelis Jemaat Harian GMIT Bethania Alakaman.`,
-    placeholderTips: 'Ubah nama jemaat penerima, kampus tujuan studi, dasar surat dari klasis asal, serta daftar tembusannya.',
-  },
-  {
-    id: 'tmpl-kredensi',
-    name: '9. Kredensi',
-    code: '070/[INDEX]/GMIT/VII/2026',
-    penerima: 'Panitia Sidang Dewan Gereja Dunia (WCC) Assembly',
-    perihal: 'Surat Kredensi Delegasi Sinode GMIT untuk Pertemuan Ekumenis',
-    sifat: 'PENTING',
-    ringkasan: `Salam damai dalam Kasih Yesus Kristus,
-Semoga kami menjumpai Bapak/Ibu dalam keadaan damai sejahtera.
-
-Dengan ini menerangkan bahwa Pdt. Semuel B. Pandie, S.Th (Ketua Majelis Sinode GMIT) dan Pdt. Lay Abdi Karya Wenyi, M.Si (Sekretaris Majelis Sinode GMIT) ditunjuk sebagai utusan/delegasi resmi yang mewakili Gereja Masehi Injili di Timor (GMIT) untuk menghadiri Sidang Raya Dewan Gereja-Gereja Dunia (WCC) di Karlsruhe, Jerman.
-
-Para utusan memiliki mandat penuh untuk memberikan suara, berpartisipasi dalam pleno komisi, dan menandatangani deklarasi bersama atas nama Sinode GMIT.
-
-Demikian penyampaian kami, atas perhatian dan kerja samanya, kami ucapkan terima kasih. Tuhan Yesus memberkati.`,
-    placeholderTips: 'Ubah nama-nama delegasi resmi gereja, nama forum ekumenis internasional, kota tujuan, serta hak mandat utusan.',
-  },
-  {
-    id: 'tmpl-ijin',
-    name: '10. Surat Izin',
-    code: '510/[INDEX]/GMIT/VII/2026',
-    penerima: 'Para Pengurus Pemuda Klasis Kupang Barat',
-    perihal: 'Izin Penyelenggaraan Perkemahan Pemuda Kristen se-Kabupaten Kupang',
-    sifat: 'BIASA',
-    ringkasan: `Salam damai dalam Kasih Yesus Kristus,
-Semoga kami menjumpai Bapak/Ibu dalam keadaan damai sejahtera.
-
-Majelis Sinode GMIT memberikan izin prinsip dan persetujuan pelaksanaan Kegiatan Perkemahan Bakti Pemuda Kristen yang akan dilaksanakan pada:
-
-Hari, Tanggal : Selasa - Jumat, 25 - 28 Agustus 2026
-Tempat        : Bumi Perkemahan Oenesu, Kabupaten Kupang
-
-Panitia wajib berkoordinasi dengan kepolisian sektor setempat mengenai pengamanan, menjaga ketertiban dan kebersihan lokasi perkemahan, serta memastikan seluruh peserta mematuhi norma dan tata tertib yang berlaku.
-
-Demikian penyampaian kami, atas perhatian dan kerja samanya, kami ucapkan terima kasih. Tuhan Yesus memberkati.`,
-    placeholderTips: 'Ubah nama organisasi panitia, bentuk kegiatan sosial/ibadah, lokasi kegiatan, serta persyaratan izin.',
-  },
-  {
-    id: 'tmpl-kitas',
-    name: '11. Perpanjangan Kitas',
-    code: '800/[INDEX]/GMIT/VII/2026',
-    penerima: 'Kepala Kantor Imigrasi Kelas I TPI Kupang',
-    perihal: 'Permohonan Sponsor & Perpanjangan Kartu Izin Tinggal Terbatas (KITAS) Volunteer',
-    sifat: 'BIASA',
-    ringkasan: `Salam damai dalam Kasih Yesus Kristus,
-Semoga kami menjumpai Bapak/Ibu dalam keadaan damai sejahtera.
-
-Majelis Sinode GMIT bertindak selaku penjamin/sponsor mengajukan permohonan perpanjangan Kartu Izin Tinggal Terbatas (KITAS) atas nama Rev. John Albert Miller (Kebangsaan Amerika Serikat, No. Paspor: 504938210) yang bertugas sebagai tenaga sukarelawan (volunteer) pengajar bahasa Inggris dan pendamping kemanusiaan pada Unit Pelayanan Difabel Sinode GMIT Kupang.
-
-Masa penugasan sukarela yang bersangkutan direncanakan diperpanjang untuk jangka waktu 1 (satu) tahun ke depan.
-
-Demikian penyampaian kami, atas perhatian dan kerja samanya, kami ucapkan terima kasih. Tuhan Yesus memberkati.`,
-    placeholderTips: 'Ubah identitas warga negara asing (WNA), nomor paspor, kebangsaan, dan bidang tugas pelayanan kerelawanan.',
-  },
-  {
-    id: 'tmpl-pengantar',
-    name: '12. Surat Pengantar',
-    code: '040/[INDEX]/GMIT/VII/2026',
-    penerima: 'Ketua Badan Pemeriksa Keuangan Perwakilan Provinsi NTT',
-    perihal: 'Pengantar Penyampaian Laporan Keuangan Audited Yayasan Pendidikan Kristen',
-    sifat: 'BIASA',
-    ringkasan: `Salam damai dalam Kasih Yesus Kristus,
-Semoga kami menjumpai Bapak/Ibu dalam keadaan damai sejahtera.
-
-Bersama ini kami kirimkan dengan hormat Berkas Dokumen Laporan Hasil Audit Akuntan Publik Pendeta atas Laporan Keuangan Yayasan Pendidikan Kristen di lingkungan Sinode GMIT untuk Tahun Buku 2025.
-
-Dokumen tersebut dilampirkan dalam 1 (satu) bundel laporan lengkap guna melengkapi pertanggungjawaban hibah pembangunan sekolah Kristen.
-
-Demikian penyampaian kami, atas perhatian dan kerja samanya, kami ucapkan terima kasih. Tuhan Yesus memberkati.`,
-    placeholderTips: 'Ubah instansi penerima laporan, nama dokumen laporan keuangan/fisik yang dikirimkan, serta lampiran.',
-  },
-  {
-    id: 'tmpl-panggilan',
-    name: '13. Surat Panggilan',
-    code: '800/[INDEX]/GMIT/VII/2026',
-    penerima: 'Sdr. Albertus G. Manafe (Staf Administrasi Keuangan Klasis)',
-    perihal: 'Surat Panggilan Klarifikasi Keterlambatan Laporan Setoran Sinode',
-    sifat: 'PENTING',
-    ringkasan: `Salam damai dalam Kasih Yesus Kristus,
-Semoga kami menjumpai Bapak/Ibu dalam keadaan damai sejahtera.
-
-Diminta kehadiran Saudara di Ruang Rapat Wakil Ketua Majelis Sinode GMIT pada:
-
-Hari, Tanggal : Jumat, 24 Juli 2026
-Waktu         : 10.00 WITA - Selesai
-Tempat        : Ruang Rapat Majelis Sinode GMIT
-
-Guna memberikan keterangan, penjelasan, dan klarifikasi yang objektif terkait adanya laporan keterlambatan penyetoran iuran kas Sinode dari wilayah Klasis Kupang Barat. Saudara wajib membawa bukti-bukti transaksi bank dan laporan pembukuan terkait.
-
-Demikian penyampaian kami, atas perhatian dan kerja samanya, kami ucapkan terima kasih. Tuhan Yesus memberkati.`,
-    placeholderTips: 'Ubah identitas pegawai yang dipanggil, waktu pertemuan, serta topik atau masalah klarifikasi.',
-  },
-  {
-    id: 'tmpl-undangan',
-    name: '14. Surat Undangan',
-    code: '005/[INDEX]/GMIT/VII/2026',
-    penerima: 'Para Pimpinan Denominasi Gereja Anggota PGI Wilayah NTT',
-    perihal: 'Undangan Menghadiri Ibadah Syukur HUT Pekabaran Injil ke-180',
-    sifat: 'BIASA',
-    ringkasan: `Salam damai dalam Kasih Yesus Kristus,
-Semoga kami menjumpai Bapak/Ibu dalam keadaan damai sejahtera.
-
-Mengharapkan kehadiran Bapak/Ibu pimpinan denominasi gereja pada ibadah syukur HUT Pekabaran Injil di tanah Timor ke-180 yang akan dilaksanakan pada:
-
-Hari, Tanggal : Senin, 27 Juli 2026
-Waktu         : 16.00 WITA s.d Selesai
-Tempat        : Gereja GMIT Jemaat Kota Kupang
-
-Demikian penyampaian kami, atas perhatian dan kerja samanya, kami ucapkan terima kasih. Tuhan Yesus memberkati.`,
-    placeholderTips: 'Ubah sasaran undangan, perayaan atau acara ibadah, detail tanggal, dan pelayan firman.',
-  },
-  {
-    id: 'tmpl-himbauan',
-    name: '15. Surat Himbauan',
-    code: '012/[INDEX]/GMIT/VII/2026',
-    penerima: 'Seluruh Jemaat di Lingkungan Pelayanan GMIT',
-    perihal: 'Himbauan Antisipasi Cuaca Ekstrem dan Partisipasi Solidaritas Bencana',
-    sifat: 'BIASA',
-    ringkasan: `Salam damai dalam Kasih Yesus Kristus,
-Semoga kami menjumpai Bapak/Ibu dalam keadaan damai sejahtera.
-
-Mencermati peringatan dini BMKG mengenai potensi cuaca ekstrem angin kencang dan gelombang pasang, Majelis Sinode menghimbau seluruh jemaat agar tetap waspada, mengamankan sarana pelayanan gereja, serta menghindari aktivitas melaut bagi warga pesisir.
-
-Selain itu, dihimbau kepada jemaat yang berkecukupan untuk memberikan donasi sukarela berupa bahan makanan pokok guna disalurkan ke posko bantuan bencana alam Sinode.
-
-Demikian penyampaian kami, atas perhatian dan kerja samanya, kami ucapkan terima kasih. Tuhan Yesus memberkati.`,
-    placeholderTips: 'Ubah himbauan pencegahan/aktivitas sosial jemaat, perihal bencana alam/kegiatan gerejawi.',
-  },
-  {
-    id: 'tmpl-edaran',
-    name: '16. Surat Edaran',
-    code: '001/[INDEX]/GMIT/VII/2026',
-    penerima: 'Para Pelayan Jemaat dan Presbiter se-Sinode GMIT',
-    perihal: 'Surat Edaran Tata Cara Liturgi Khusus Bulan Pelayanan Keluarga 2026',
-    sifat: 'BIASA',
-    ringkasan: `Salam damai dalam Kasih Yesus Kristus,
-Semoga kami menjumpai Bapak/Ibu dalam keadaan damai sejahtera.
-
-Disampaikan kepada seluruh pendeta, penatua, dan diaken se-Sinode GMIT bahwa dalam rangka Bulan Pelayanan Keluarga bulan Oktober 2026, seluruh ibadah minggu wajib menggunakan panduan liturgi terpadu yang telah ditetapkan oleh Komisi Teologi Sinode GMIT.
-
-Buku liturgi dan materi khotbah keluarga dapat diunduh melalui portal resmi sinode-gmit.org atau diambil langsung di kantor klasis terdekat.
-
-Demikian penyampaian kami, atas perhatian dan kerja samanya, kami ucapkan terima kasih. Tuhan Yesus memberkati.`,
-    placeholderTips: 'Ubah target sasaran edaran, tema bulan ibadah khusus, serta instruksi atau lampiran tata cara liturgi.',
-  },
-];
+export type { LetterTemplate, TemplateCategory, LetterFormatType };
+export { LETTER_TEMPLATES, CATEGORY_LABELS };
 
 export const MAJELIS_SINODE_LEADERS = [
   { id: 'm1', name: 'Pdt. Semuel B. Pandie, S.Th', title: 'Ketua' },
@@ -333,20 +59,6 @@ export const MAJELIS_SINODE_LEADERS = [
   { id: 'm4', name: 'Pdt. Zimrat M. S. Karmany, M.Th', title: 'Wakil Sekretaris' },
   { id: 'm5', name: 'Pnt. Yefta Sanam SE, MM', title: 'Bendahara' }
 ];
-
-const formatIndonesianDate = (dateStr: string) => {
-  if (!dateStr) return '';
-  const parts = dateStr.split('-');
-  if (parts.length !== 3) return dateStr;
-  const day = parseInt(parts[2], 10);
-  const monthIdx = parseInt(parts[1], 10) - 1;
-  const year = parts[0];
-  const months = [
-    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-  ];
-  return `${day} ${months[monthIdx]} ${year}`;
-};
 
 const parseRekomendasiText = (text: string, defaultPenerima: string) => {
   let dari = "Majelis Sinode GMIT, di Kupang.";
@@ -419,6 +131,7 @@ interface SuratKeluarListProps {
   onUpdateStatusSuratKeluar: (suratId: string, status: StatusSuratKeluar) => void;
   onDeleteSuratKeluar?: (id: string) => void;
   users?: User[];
+  suratMasukList?: SuratMasuk[];
 }
 
 export default function SuratKeluarList({
@@ -428,14 +141,23 @@ export default function SuratKeluarList({
   onUpdateSuratKeluar,
   onUpdateStatusSuratKeluar,
   onDeleteSuratKeluar,
-  users
+  users,
+  suratMasukList = []
 }: SuratKeluarListProps) {
   
   // UI States
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedLetter, setSelectedLetter] = useState<SuratKeluar | null>(null);
   const [letterToDelete, setLetterToDelete] = useState<SuratKeluar | null>(null);
+  const [inspectingLetter, setInspectingLetter] = useState<SuratKeluar | null>(null);
+  const [inspectionNote, setInspectionNote] = useState('');
+  const [archivingLetter, setArchivingLetter] = useState<SuratKeluar | null>(null);
+  const [archiveNoInput, setArchiveNoInput] = useState('');
   const [isCatalogOpen, setIsCatalogOpen] = useState(false);
+  const [catalogCategory, setCatalogCategory] = useState<TemplateCategory>('SEMUA');
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const [previewingTemplate, setPreviewingTemplate] = useState<LetterTemplate | null>(null);
+  const [templatePreviewColored, setTemplatePreviewColored] = useState(true);
   const [activeDetailTab, setActiveDetailTab] = useState<'detail' | 'preview'>('detail');
   const [printColored, setPrintColored] = useState(true);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -443,6 +165,65 @@ export default function SuratKeluarList({
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 4500);
+  };
+
+  const getDefaultAdminLabel = () => {
+    if (currentUser.workflowRole === 'ADMIN_1') return 'Admin 1';
+    if (currentUser.workflowRole === 'ADMIN_2') return 'Admin 2';
+    if (currentUser.workflowRole === 'ADMIN_3') return 'Admin 3';
+    return '';
+  };
+
+  const canInspectAsKepalaUpp =
+    currentUser.workflowRole === 'KEPALA_UPP' ||
+    currentUser.role === 'ADMIN' ||
+    currentUser.role === 'PIMPINAN';
+
+  const getStatusMeta = (status: StatusSuratKeluar) => {
+    switch (status) {
+      case 'DRAFT':
+        return {
+          label: 'Konsep / Draft',
+          shortLabel: 'DRAFT',
+          badgeClass: 'bg-slate-100 text-slate-700 border border-slate-200'
+        };
+      case 'PERLU_REVISI':
+        return {
+          label: 'Perlu Revisi Admin',
+          shortLabel: 'REVISI',
+          badgeClass: 'bg-rose-50 text-rose-700 border border-rose-200'
+        };
+      case 'MENUNGGU_PEMERIKSAAN':
+        return {
+          label: 'Menunggu Pemeriksaan Ka. UPP',
+          shortLabel: 'PERIKSA KA. UPP',
+          badgeClass: 'bg-amber-50 text-amber-800 border border-amber-200'
+        };
+      case 'SELESAI_DIPERIKSA':
+        return {
+          label: 'Selesai Diperiksa Ka. UPP',
+          shortLabel: 'SIAP ARSIP / KIRIM',
+          badgeClass: 'bg-blue-50 text-blue-800 border border-blue-200'
+        };
+      case 'DIKIRIM':
+        return {
+          label: 'Terkirim / Dirilis',
+          shortLabel: 'TERKIRIM',
+          badgeClass: 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+        };
+      case 'DIARSIPKAN':
+        return {
+          label: 'Diarsipkan',
+          shortLabel: 'DIARSIPKAN',
+          badgeClass: 'bg-indigo-50 text-indigo-800 border border-indigo-200'
+        };
+      default:
+        return {
+          label: status,
+          shortLabel: status,
+          badgeClass: 'bg-slate-100 text-slate-700 border border-slate-200'
+        };
+    }
   };
 
   const isRekomendasi = selectedLetter ? (selectedLetter.noSurat.includes('/SRK/') || selectedLetter.perihal.toLowerCase().includes('rekomendasi')) : false;
@@ -584,7 +365,7 @@ export default function SuratKeluarList({
   // Search & Filter States
   const [searchQuery, setSearchQuery] = useState('');
   const [filterSifat, setFilterSifat] = useState<string>('SEMUA');
-  const [filterStatus, setFilterStatus] = useState<string>('SEMUA'); // SEMUA, DRAFT, DIKIRIM
+  const [filterStatus, setFilterStatus] = useState<string>('SEMUA');
 
   // New Letter Form States
   const [newNoSurat, setNewNoSurat] = useState('');
@@ -594,8 +375,10 @@ export default function SuratKeluarList({
   const [newTanggalDikirim, setNewTanggalDikirim] = useState(new Date().toISOString().split('T')[0]);
   const [newSifat, setNewSifat] = useState<SifatSurat>('BIASA');
   const [newRingkasan, setNewRingkasan] = useState('');
-  const [newStatus, setNewStatus] = useState<StatusSuratKeluar>('DIKIRIM');
-  const [newTtdType, setNewTtdType] = useState<'WAKIL' | 'UTAMA' | 'KETUA_TUNGGAL' | 'SEKRETARIS_TUNGGAL' | 'BENDAHARA_TUNGGAL'>('WAKIL');
+  const [newStatus, setNewStatus] = useState<StatusSuratKeluar>('DRAFT');
+  const [newTtdType, setNewTtdType] = useState<'WAKIL' | 'UTAMA' | 'KETUA_WAKIL_SEKRETARIS' | 'WAKIL_KETUA_SEKRETARIS' | 'KETUA_TUNGGAL' | 'SEKRETARIS_TUNGGAL' | 'BENDAHARA_TUNGGAL'>('WAKIL');
+  const [newAdminPengetikLabel, setNewAdminPengetikLabel] = useState<string>(getDefaultAdminLabel());
+  const [newSuratMasukId, setNewSuratMasukId] = useState<string>('');
   
   // File upload simulation state
   const [attachedFile, setAttachedFile] = useState<{name: string, size: string, url?: string} | null>(null);
@@ -673,10 +456,14 @@ export default function SuratKeluarList({
     setNewSifat(tmpl.sifat);
     setNewRingkasan(tmpl.ringkasan);
     setNewStatus('DRAFT'); // Default as draft so they can customize
-    setNewTtdType(tmpl.id === 'tmpl-rekomendasi' ? 'UTAMA' : 'WAKIL');
-    const shortName = tmpl.name.split(' ')[0] + '_' + sequenceNum + '.pdf';
+    setNewTtdType(tmpl.ttdDefault || (tmpl.id === 'tmpl-rekomendasi' ? 'UTAMA' : 'WAKIL'));
+    const cleanPrefix = tmpl.name.replace(/^\d+[\.\s\-]+/g, '').split(' ')[0].replace(/[^a-zA-Z0-9]/g, '_');
+    const shortName = `${cleanPrefix}_${sequenceNum}.pdf`;
     setAttachedFile({ name: shortName, size: '420 KB' });
+    setEditingLetter(null);
+    setPreviewingTemplate(null);
     setIsCreateModalOpen(true);
+    showToast(`Template "${tmpl.name}" siap digunakan! Silakan lengkapi data surat.`);
   };
 
   const [editingLetter, setEditingLetter] = useState<SuratKeluar | null>(null);
@@ -691,7 +478,9 @@ export default function SuratKeluarList({
     setNewSifat(letter.sifat);
     setNewRingkasan(letter.ringkasan);
     setNewStatus(letter.status);
-    setNewTtdType(letter.ttdType || 'WAKIL');
+    setNewTtdType((letter.ttdType as any) || 'WAKIL');
+    setNewAdminPengetikLabel(letter.adminPengetikLabel || getDefaultAdminLabel());
+    setNewSuratMasukId(letter.suratMasukId || '');
     if (letter.fileName) {
       setAttachedFile({
         name: letter.fileName,
@@ -707,7 +496,7 @@ export default function SuratKeluarList({
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newNoSurat || !newPenerima || !newPerihal || !newRingkasan) {
-      alert('Mohon isi semua kolom wajib!');
+      showToast('Mohon lengkapi Nomor Surat, Tujuan Penerima, Perihal, dan Ringkasan.');
       return;
     }
 
@@ -722,6 +511,8 @@ export default function SuratKeluarList({
         sifat: newSifat,
         ringkasan: newRingkasan,
         status: newStatus,
+        adminPengetikLabel: newAdminPengetikLabel || editingLetter.adminPengetikLabel,
+        suratMasukId: newSuratMasukId || undefined,
         fileName: attachedFile ? attachedFile.name : undefined,
         fileSize: attachedFile ? attachedFile.size : undefined,
         fileUrl: attachedFile ? attachedFile.url : undefined,
@@ -738,6 +529,7 @@ export default function SuratKeluarList({
 
       showToast(`Perubahan Surat Keluar "${updatedLetter.noSurat}" berhasil disimpan secara permanen!`);
     } else {
+      const adminLabel = newAdminPengetikLabel || getDefaultAdminLabel() || undefined;
       const newLetter: SuratKeluar = {
         id: `sk-${Date.now()}`,
         noSurat: newNoSurat,
@@ -748,6 +540,9 @@ export default function SuratKeluarList({
         sifat: newSifat,
         ringkasan: newRingkasan,
         status: newStatus,
+        pembuatId: currentUser.id,
+        adminPengetikLabel: adminLabel,
+        suratMasukId: newSuratMasukId || undefined,
         fileName: attachedFile ? attachedFile.name : 'arsip_surat_keluar_tertanda.pdf',
         fileSize: attachedFile ? attachedFile.size : '820 KB',
         fileUrl: attachedFile ? attachedFile.url : undefined,
@@ -755,7 +550,17 @@ export default function SuratKeluarList({
       };
 
       onAddSuratKeluar(newLetter);
-      showToast(`Surat Keluar baru "${newLetter.noSurat}" berhasil disimpan secara permanen!`);
+      showToast(`Surat Keluar baru "${newLetter.noSurat}" berhasil dibuat!`);
+      
+      triggerAppNotification({
+        title: newLetter.status === 'MENUNGGU_PEMERIKSAAN'
+          ? 'Surat Keluar Menunggu Pemeriksaan Kepala UPP'
+          : 'Surat Keluar Baru Dibuat',
+        message: `Surat Keluar No. ${newLetter.noSurat} tujuan "${newLetter.penerima}" perihal "${newLetter.perihal}" dibuat${adminLabel ? ` oleh ${adminLabel}` : ''} (${getStatusMeta(newLetter.status).label}).`,
+        type: 'SURAT_KELUAR_BARU',
+        linkToTab: 'surat-keluar',
+        relatedId: newLetter.id
+      });
     }
 
     // Reset fields
@@ -764,8 +569,10 @@ export default function SuratKeluarList({
     setNewPerihal('');
     setNewRingkasan('');
     setNewSifat('BIASA');
-    setNewStatus('DIKIRIM');
+    setNewStatus('DRAFT');
     setNewTtdType('WAKIL');
+    setNewAdminPengetikLabel(getDefaultAdminLabel());
+    setNewSuratMasukId('');
     setAttachedFile(null);
     setEditingLetter(null);
     setIsCreateModalOpen(false);
@@ -779,29 +586,188 @@ export default function SuratKeluarList({
     setNewPerihal('');
     setNewRingkasan('');
     setNewSifat('BIASA');
-    setNewStatus('DIKIRIM');
+    setNewStatus('DRAFT');
     setNewTtdType('WAKIL');
+    setNewAdminPengetikLabel(getDefaultAdminLabel());
+    setNewSuratMasukId('');
     setAttachedFile(null);
+  };
+
+  // Submit for Kepala UPP Inspection
+  const handleAjukanPemeriksaan = (letter: SuratKeluar) => {
+    const updated: SuratKeluar = {
+      ...letter,
+      status: 'MENUNGGU_PEMERIKSAAN',
+      adminPengetikLabel: letter.adminPengetikLabel || getDefaultAdminLabel() || 'Admin Pengetik',
+    };
+    if (onUpdateSuratKeluar) {
+      onUpdateSuratKeluar(updated);
+    } else {
+      onUpdateStatusSuratKeluar(letter.id, 'MENUNGGU_PEMERIKSAAN');
+    }
+    if (selectedLetter && selectedLetter.id === letter.id) {
+      setSelectedLetter(updated);
+    }
+    triggerAppNotification({
+      title: 'Pemeriksaan Surat Keluar — Kepala UPP',
+      message: `Surat Keluar No. ${letter.noSurat} (${letter.perihal}) telah selesai diketik${updated.adminPengetikLabel ? ` oleh ${updated.adminPengetikLabel}` : ''} dan siap diperiksa kembali oleh Kepala UPP Umum dan Kerumahtanggaan.`,
+      type: 'SURAT_KELUAR_BARU',
+      linkToTab: 'surat-keluar',
+      relatedId: letter.id
+    });
+    showToast(`Surat "${letter.noSurat}" diajukan untuk pemeriksaan kembali oleh Kepala UPP.`);
+  };
+
+  // Kepala UPP Inspection Decision (Approve or Request Revision)
+  const handleOpenInspection = (letter: SuratKeluar) => {
+    setInspectingLetter(letter);
+    setInspectionNote(letter.catatanPemeriksaanUpp || '');
+  };
+
+  const handleSubmitInspection = (decision: 'SELESAI_DIPERIKSA' | 'PERLU_REVISI') => {
+    if (!inspectingLetter) return;
+    const today = new Date().toISOString().split('T')[0];
+    const noteText =
+      inspectionNote.trim() ||
+      (decision === 'SELESAI_DIPERIKSA'
+        ? 'Telah diperiksa kembali dan disetujui oleh Kepala UPP Umum dan Kerumahtanggaan.'
+        : 'Mohon diperbaiki redaksi/format surat sebelum diterbitkan.');
+
+    const updated: SuratKeluar = {
+      ...inspectingLetter,
+      status: decision,
+      diperiksaOleh: currentUser.name,
+      tanggalDiperiksa: today,
+      catatanPemeriksaanUpp: noteText,
+    };
+
+    if (onUpdateSuratKeluar) {
+      onUpdateSuratKeluar(updated);
+    } else {
+      onUpdateStatusSuratKeluar(inspectingLetter.id, decision);
+    }
+
+    if (selectedLetter && selectedLetter.id === inspectingLetter.id) {
+      setSelectedLetter(updated);
+    }
+
+    triggerAppNotification({
+      title: decision === 'SELESAI_DIPERIKSA'
+        ? 'Surat Keluar Selesai Diperiksa Kepala UPP'
+        : 'Revisi Surat Keluar dari Kepala UPP',
+      message: decision === 'SELESAI_DIPERIKSA'
+        ? `Surat Keluar No. ${inspectingLetter.noSurat} telah selesai diperiksa oleh ${currentUser.name} dan siap untuk dikirim/diarsipkan.`
+        : `Surat Keluar No. ${inspectingLetter.noSurat} dikembalikan untuk revisi: "${noteText}".`,
+      type: 'SURAT_KELUAR_BARU',
+      linkToTab: 'surat-keluar',
+      relatedId: inspectingLetter.id
+    });
+
+    showToast(
+      decision === 'SELESAI_DIPERIKSA'
+        ? `Surat "${inspectingLetter.noSurat}" selesai diperiksa Kepala UPP dan siap diarsipkan.`
+        : `Surat "${inspectingLetter.noSurat}" dikembalikan untuk revisi.`
+    );
+    setInspectingLetter(null);
+    setInspectionNote('');
+  };
+
+  // Open Archive Modal
+  const handleOpenArchiveModal = (letter: SuratKeluar) => {
+    setArchivingLetter(letter);
+    const seq = String(suratKeluarList.filter(s => s.status === 'DIARSIPKAN').length + 1).padStart(3, '0');
+    setArchiveNoInput(letter.noArsip || `ARSIP/GMIT/${new Date().getFullYear()}/${seq}`);
+  };
+
+  // Confirm Archive
+  const handleConfirmArchive = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!archivingLetter) return;
+    const today = new Date().toISOString().split('T')[0];
+    const finalNoArsip = archiveNoInput.trim() || `ARSIP/GMIT/${new Date().getFullYear()}/${Date.now().toString().slice(-3)}`;
+
+    const updated: SuratKeluar = {
+      ...archivingLetter,
+      status: 'DIARSIPKAN',
+      noArsip: finalNoArsip,
+      tanggalDiarsipkan: today,
+      diarsipkanOleh: currentUser.name,
+    };
+
+    if (onUpdateSuratKeluar) {
+      onUpdateSuratKeluar(updated);
+    } else {
+      onUpdateStatusSuratKeluar(archivingLetter.id, 'DIARSIPKAN');
+    }
+
+    if (selectedLetter && selectedLetter.id === archivingLetter.id) {
+      setSelectedLetter(updated);
+    }
+
+    triggerAppNotification({
+      title: 'Surat Keluar Diarsipkan Resmi',
+      message: `Surat Keluar No. ${archivingLetter.noSurat} (${archivingLetter.perihal}) telah selesai diarsipkan dengan nomor arsip ${finalNoArsip}.`,
+      type: 'SURAT_KELUAR_BARU',
+      linkToTab: 'surat-keluar',
+      relatedId: archivingLetter.id
+    });
+
+    showToast(`Surat "${archivingLetter.noSurat}" berhasil diarsipkan (${finalNoArsip}).`);
+    setArchivingLetter(null);
+    setArchiveNoInput('');
   };
 
   // Handle Mark as Sent
   const handleMarkAsSent = (letterId: string) => {
+    const today = new Date().toISOString().split('T')[0];
     onUpdateStatusSuratKeluar(letterId, 'DIKIRIM');
     
-    // Update locally selected letter state if open
     if (selectedLetter && selectedLetter.id === letterId) {
       setSelectedLetter({
         ...selectedLetter,
         status: 'DIKIRIM',
-        tanggalDikirim: new Date().toISOString().split('T')[0]
+        tanggalDikirim: today
       });
     }
-    alert('Status surat keluar diperbarui menjadi "DIKIRIM"!');
+    showToast('Status surat keluar diperbarui menjadi "Terkirim"!');
+  };
+
+  // Download fallback summary file when no binary fileUrl was uploaded
+  const handleDownloadSummaryFile = (letter: SuratKeluar) => {
+    const content = [
+      'ARSIP DIGITAL E-SURAT SINODE GMIT',
+      '=======================================',
+      `Nomor Surat     : ${letter.noSurat}`,
+      `Tanggal Surat   : ${letter.tanggalSurat}`,
+      `Tujuan Penerima : ${letter.penerima}`,
+      `Perihal         : ${letter.perihal}`,
+      `Sifat           : ${letter.sifat}`,
+      `Status          : ${getStatusMeta(letter.status).label}`,
+      letter.adminPengetikLabel ? `Pengetik        : ${letter.adminPengetikLabel}` : null,
+      letter.diperiksaOleh ? `Diperiksa Oleh  : ${letter.diperiksaOleh} (${letter.tanggalDiperiksa || '-'})` : null,
+      letter.noArsip ? `Nomor Arsip     : ${letter.noArsip} (${letter.tanggalDiarsipkan || '-'})` : null,
+      '',
+      'Ringkasan / Isi Surat:',
+      letter.ringkasan
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = (letter.fileName || `Surat_Keluar_${letter.id}`).replace(/\s+/g, '_') + '.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(`Ringkasan arsip "${letter.noSurat}" berhasil diunduh.`);
   };
 
   // Export Filtered letters to CSV
   const handleExportCSV = () => {
-    const headers = ['No', 'Nomor Surat', 'Tujuan Penerima', 'Perihal', 'Tanggal Surat', 'Tanggal Dikirim', 'Sifat', 'Status'];
+    const headers = ['No', 'Nomor Surat', 'Tujuan Penerima', 'Perihal', 'Tanggal Surat', 'Tanggal Dikirim', 'Sifat', 'Pengetik', 'Diperiksa Ka. UPP', 'No Arsip', 'Status'];
     
     const rows = filteredSurat.map((sk, idx) => [
       idx + 1,
@@ -809,9 +775,12 @@ export default function SuratKeluarList({
       `"${sk.penerima.replace(/"/g, '""')}"`,
       `"${sk.perihal.replace(/"/g, '""')}"`,
       sk.tanggalSurat,
-      sk.status === 'DIKIRIM' ? sk.tanggalDikirim : '-',
+      sk.status === 'DIKIRIM' || sk.status === 'DIARSIPKAN' ? sk.tanggalDikirim : '-',
       sk.sifat,
-      sk.status
+      `"${(sk.adminPengetikLabel || '-').replace(/"/g, '""')}"`,
+      `"${(sk.diperiksaOleh || '-').replace(/"/g, '""')}"`,
+      `"${(sk.noArsip || '-').replace(/"/g, '""')}"`,
+      getStatusMeta(sk.status).label
     ]);
 
     const csvContent = "data:text/csv;charset=utf-8," 
@@ -841,36 +810,43 @@ export default function SuratKeluarList({
   });
 
   const totalInFilter = filteredSurat.length;
-  const totalTerkirim = filteredSurat.filter(sk => sk.status === 'DIKIRIM').length;
-  const totalDraft = filteredSurat.filter(sk => sk.status === 'DRAFT').length;
+  const totalDraftOrRevisi = filteredSurat.filter(sk => sk.status === 'DRAFT' || sk.status === 'PERLU_REVISI').length;
+  const totalMenungguPeriksa = filteredSurat.filter(sk => sk.status === 'MENUNGGU_PEMERIKSAAN').length;
+  const totalSelesaiAtauKirim = filteredSurat.filter(sk => sk.status === 'SELESAI_DIPERIKSA' || sk.status === 'DIKIRIM').length;
+  const totalDiarsipkan = filteredSurat.filter(sk => sk.status === 'DIARSIPKAN').length;
 
   const getSifatColor = (sifat: SifatSurat) => {
     switch(sifat) {
       case 'SANGAT_RAHASIA': return 'bg-red-100 text-red-800 border-red-200';
       case 'RAHASIA': return 'bg-orange-100 text-orange-800 border-orange-200';
       case 'PENTING': return 'bg-amber-100 text-amber-800 border-amber-200';
-      default: return 'bg-indigo-100 text-indigo-800 border-indigo-200';
+      default: return 'bg-blue-50 text-blue-700 border-blue-200';
     }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-in">
       
       {/* Header and top buttons */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 font-heading flex items-center gap-2">
-            <Send className="h-5 w-5 text-indigo-600" /> Rekapan Surat Keluar
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Manajemen draf surat dinas yang akan diterbitkan, pencatatan nomor agenda surat keluar, dan pelacakan status pengiriman berkas.
-          </p>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 sm:p-6 border border-blue-100 rounded-2xl shadow-xs">
+        <div className="flex items-start gap-3.5">
+          <div className="p-2.5 bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-xl shadow-xs shrink-0">
+            <Send className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 font-heading">
+              Rekapan Surat Keluar
+            </h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Manajemen draf surat keluar yang akan diterbitkan, pencatatan nomor agenda surat keluar, dan pelacakan status pengiriman berkas.
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <button
             onClick={handleExportCSV}
-            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 smooth-transition cursor-pointer"
+            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-blue-700 bg-white border border-blue-200 rounded-xl hover:bg-blue-50 smooth-transition cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" /> Unduh CSV (.csv)
           </button>
@@ -881,7 +857,7 @@ export default function SuratKeluarList({
                 const stdTmpl = LETTER_TEMPLATES.find(t => t.id === 'tmpl-gmit-resmi') || LETTER_TEMPLATES[0];
                 handleApplyTemplate(stdTmpl);
               }}
-              className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 shadow-sm smooth-transition cursor-pointer"
+              className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 shadow-sm smooth-transition cursor-pointer"
             >
               <Plus className="h-4 w-4" /> Buat Surat Keluar
             </button>
@@ -890,92 +866,264 @@ export default function SuratKeluarList({
       </div>
 
       {/* Summary Stat counters */}
-      <div className="grid grid-cols-3 gap-4 bg-slate-50 border border-slate-200/60 p-4 rounded-xl">
-        <div className="text-center border-r border-slate-200">
-          <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Terfilter</span>
-          <p className="text-xl font-bold text-slate-800 mt-1">{totalInFilter} Surat</p>
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 bg-white border border-blue-100 p-4 rounded-2xl shadow-xs tabular-nums">
+        <div className="text-center sm:border-r border-blue-100">
+          <span className="text-[10px] text-blue-700 uppercase font-bold tracking-wider">Terfilter</span>
+          <p className="text-xl font-bold text-slate-900 mt-1">{totalInFilter} Surat</p>
         </div>
-        <div className="text-center border-r border-slate-200">
-          <span className="text-[10px] text-emerald-500 uppercase font-bold tracking-wider">Terkirim</span>
-          <p className="text-xl font-bold text-emerald-700 mt-1">{totalTerkirim} Surat</p>
+        <div className="text-center sm:border-r border-blue-100">
+          <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Draft / Revisi</span>
+          <p className="text-xl font-bold text-slate-700 mt-1">{totalDraftOrRevisi}</p>
         </div>
-        <div className="text-center">
-          <span className="text-[10px] text-amber-500 uppercase font-bold tracking-wider">Konsep / Draft</span>
-          <p className="text-xl font-bold text-amber-700 mt-1">{totalDraft} Draft</p>
+        <div className="text-center sm:border-r border-blue-100">
+          <span className="text-[10px] text-amber-600 uppercase font-bold tracking-wider">Periksa Ka. UPP</span>
+          <p className="text-xl font-bold text-amber-700 mt-1">{totalMenungguPeriksa}</p>
+        </div>
+        <div className="text-center sm:border-r border-blue-100">
+          <span className="text-[10px] text-emerald-600 uppercase font-bold tracking-wider">Siap / Terkirim</span>
+          <p className="text-xl font-bold text-emerald-700 mt-1">{totalSelesaiAtauKirim}</p>
+        </div>
+        <div className="text-center col-span-2 sm:col-span-1">
+          <span className="text-[10px] text-indigo-600 uppercase font-bold tracking-wider">Diarsipkan</span>
+          <p className="text-xl font-bold text-indigo-700 mt-1">{totalDiarsipkan}</p>
         </div>
       </div>
 
       {/* CATALOG TEMPLATE SURAT SECTION */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+      <div className="bg-white border border-blue-100 rounded-2xl p-4 sm:p-5 shadow-xs transition-all">
         <button
           onClick={() => setIsCatalogOpen(!isCatalogOpen)}
           className="w-full flex items-center justify-between font-heading font-bold text-xs text-slate-800 focus:outline-none cursor-pointer"
         >
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-indigo-600 animate-pulse" />
-            <span>Katalog Template Surat Dinas Resmi</span>
-            <span className="text-[9px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full font-bold">
-              {LETTER_TEMPLATES.length} Template Tersedia
-            </span>
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl">
+              <Sparkles className="h-4 w-4" />
+            </div>
+            <div className="text-left">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-sm font-bold text-slate-900">Katalog Template Surat</span>
+                <span className="text-[10px] bg-blue-100 text-blue-800 border border-blue-200 px-2.5 py-0.5 rounded-md font-bold tabular-nums">
+                  {LETTER_TEMPLATES.length} Template Berdasarkan Dokumen Resmi MS GMIT
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 font-normal mt-0.5">
+                Pedoman format surat dinas, SK, tugas, rekomendasi, kredensi, berita acara, dan edaran Majelis Sinode GMIT.
+              </p>
+            </div>
           </div>
-          <span className="text-xs text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1">
-            {isCatalogOpen ? 'Sembunyikan Katalog' : 'Lihat Katalog'}
+          <span className="text-xs text-blue-700 hover:text-blue-900 font-bold flex items-center gap-1.5 shrink-0 ml-3 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-xl border border-blue-200 transition-colors">
+            {isCatalogOpen ? 'Sembunyikan Katalog ▲' : 'Buka Katalog Template ▼'}
           </span>
         </button>
 
         {isCatalogOpen && (
-          <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-100 pt-4">
-            {LETTER_TEMPLATES.map((tmpl) => (
-              <div 
-                key={tmpl.id} 
-                className={`border rounded-xl p-4 transition-all flex flex-col justify-between space-y-3 ${
-                  tmpl.isStandard 
-                    ? 'border-indigo-300 bg-indigo-50/10 hover:bg-white hover:border-indigo-400 hover:shadow-xs ring-1 ring-indigo-50' 
-                    : 'border-slate-150 bg-slate-50/50 hover:bg-white hover:border-indigo-100 hover:shadow-xs'
-                }`}
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <h3 className="font-heading font-extrabold text-xs text-slate-800">{tmpl.name}</h3>
-                        {tmpl.isStandard && (
-                          <span className="text-[8px] font-bold bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded-full uppercase tracking-wider flex items-center gap-0.5 shadow-3xs">
-                            ★ Standar
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-[9px] font-mono font-bold text-indigo-600 mt-0.5 block">{tmpl.code.replace('[INDEX]', 'XXXX')}</span>
-                    </div>
-                    <span className="text-[9px] uppercase font-extrabold bg-slate-150 text-slate-600 px-1.5 py-0.5 rounded shrink-0">
-                      {tmpl.sifat}
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-slate-500 mt-2 line-clamp-3 italic leading-relaxed">
-                    "{tmpl.ringkasan}"
-                  </p>
-                  <div className="text-[9px] text-indigo-700 bg-indigo-50/50 p-2 rounded-lg mt-2 font-medium">
-                    💡 <strong>Tips:</strong> {tmpl.placeholderTips}
-                  </div>
-                </div>
-                <button
-                  onClick={() => handleApplyTemplate(tmpl)}
-                  className="w-full flex items-center justify-center gap-1 px-3 py-2 text-[11px] font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg smooth-transition cursor-pointer shadow-xs"
-                >
-                  <FileEdit className="h-3.5 w-3.5" /> Gunakan Template Ini
-                </button>
+          <div className="mt-5 border-t border-blue-100 pt-5 space-y-4 animate-fade-in">
+            {/* Category Filter Chips & Search Bar */}
+            <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+              {/* Category buttons */}
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 lg:pb-0 scrollbar-thin">
+                {(['SEMUA', 'STANDAR', 'KEPUTUSAN', 'TUGAS_WEWENANG', 'REKOMENDASI_KETERANGAN', 'EDARAN_HIMBAUAN', 'KORESPONDENSI'] as TemplateCategory[]).map((cat) => {
+                  const count = cat === 'SEMUA' 
+                    ? LETTER_TEMPLATES.length 
+                    : LETTER_TEMPLATES.filter(t => t.category === cat).length;
+                  const labelMap: Record<TemplateCategory, string> = {
+                    SEMUA: 'Semua',
+                    STANDAR: 'Standar Dinas',
+                    KEPUTUSAN: 'Surat Keputusan (SK)',
+                    TUGAS_WEWENANG: 'Tugas & Wewenang',
+                    REKOMENDASI_KETERANGAN: 'Rekomendasi & Keterangan',
+                    EDARAN_HIMBAUAN: 'Edaran & Himbauan',
+                    KORESPONDENSI: 'Korespondensi'
+                  };
+                  const isSelected = catalogCategory === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setCatalogCategory(cat)}
+                      className={`px-3 py-1.5 text-[11px] font-bold rounded-xl transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 tabular-nums ${
+                        isSelected
+                          ? 'bg-blue-600 text-white shadow-xs'
+                          : 'bg-blue-50/50 text-slate-600 hover:bg-blue-50 hover:text-blue-700 border border-blue-100'
+                      }`}
+                    >
+                      <span>{labelMap[cat]}</span>
+                      <span className={`text-[9px] px-1.5 py-0.2 rounded-full font-bold ${
+                        isSelected ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-800'
+                      }`}>
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-            ))}
+
+              {/* Template search input */}
+              <div className="relative w-full lg:w-72 shrink-0">
+                <input
+                  type="text"
+                  placeholder="Cari template (nama, kode, hal)..."
+                  value={catalogSearch}
+                  onChange={(e) => setCatalogSearch(e.target.value)}
+                  className="w-full text-xs border border-blue-100 rounded-xl pl-8 pr-3 py-2 bg-blue-50/40 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                />
+                <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-blue-400" />
+                {catalogSearch && (
+                  <button 
+                    onClick={() => setCatalogSearch('')}
+                    className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-xs"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Template Cards Grid */}
+            {(() => {
+              const filtered = LETTER_TEMPLATES.filter(tmpl => {
+                const matchesCat = catalogCategory === 'SEMUA' || tmpl.category === catalogCategory;
+                const q = catalogSearch.toLowerCase().trim();
+                const matchesSearch = !q ||
+                  tmpl.name.toLowerCase().includes(q) ||
+                  tmpl.code.toLowerCase().includes(q) ||
+                  tmpl.perihal.toLowerCase().includes(q) ||
+                  tmpl.penerima.toLowerCase().includes(q) ||
+                  tmpl.ringkasan.toLowerCase().includes(q);
+                return matchesCat && matchesSearch;
+              });
+
+              if (filtered.length === 0) {
+                return (
+                  <div className="text-center py-8 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                    <FileText className="h-8 w-8 text-slate-300 mx-auto mb-2" />
+                    <p className="text-xs font-semibold text-slate-700">Tidak ada template yang cocok</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">Coba sesuaikan kata kunci pencarian atau pilih kategori lain.</p>
+                  </div>
+                );
+              }
+
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {filtered.map((tmpl) => {
+                    const categoryColors: Record<TemplateCategory, string> = {
+                      SEMUA: 'bg-slate-100 text-slate-700 border-slate-200',
+                      STANDAR: 'bg-blue-50 text-blue-700 border-blue-200',
+                      KEPUTUSAN: 'bg-purple-50 text-purple-700 border-purple-200',
+                      TUGAS_WEWENANG: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                      REKOMENDASI_KETERANGAN: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+                      EDARAN_HIMBAUAN: 'bg-amber-50 text-amber-700 border-amber-200',
+                      KORESPONDENSI: 'bg-slate-100 text-slate-700 border-slate-200'
+                    };
+
+                    const categoryNames: Record<TemplateCategory, string> = {
+                      SEMUA: 'Umum',
+                      STANDAR: 'Standar Dinas',
+                      KEPUTUSAN: 'Surat Keputusan (SK)',
+                      TUGAS_WEWENANG: 'Tugas & Wewenang',
+                      REKOMENDASI_KETERANGAN: 'Rekomendasi & Keterangan',
+                      EDARAN_HIMBAUAN: 'Edaran & Himbauan',
+                      KORESPONDENSI: 'Korespondensi'
+                    };
+
+                    return (
+                      <div 
+                        key={tmpl.id} 
+                        className={`border rounded-2xl p-4 transition-all flex flex-col justify-between space-y-3.5 bg-white hover:shadow-md hover:border-blue-300 ${
+                          tmpl.isStandard 
+                            ? 'border-blue-300 ring-2 ring-blue-100/70 bg-gradient-to-br from-blue-50/35 to-white' 
+                            : 'border-blue-100'
+                        }`}
+                      >
+                        <div className="space-y-2.5">
+                          {/* Card top badges */}
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className={`text-[9px] font-bold border px-2 py-0.5 rounded-md uppercase tracking-wider ${categoryColors[tmpl.category]}`}>
+                                {categoryNames[tmpl.category]}
+                              </span>
+                              {tmpl.isStandard && (
+                                <span className="text-[9px] font-black bg-blue-600 text-white px-2 py-0.5 rounded-md uppercase tracking-wider shadow-3xs flex items-center gap-1">
+                                  ★ Standar Resmi GMIT
+                                </span>
+                              )}
+                            </div>
+                            <span className={`text-[9px] uppercase font-extrabold border px-2 py-0.5 rounded-md ${getSifatColor(tmpl.sifat)}`}>
+                              {tmpl.sifat}
+                            </span>
+                          </div>
+
+                          {/* Template Title & Code */}
+                          <div>
+                            <h3 className="font-heading font-black text-xs text-slate-900 leading-snug">
+                              {tmpl.name}
+                            </h3>
+                            <div className="flex items-center gap-2 mt-1">
+                              <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                                {tmpl.code.replace('[INDEX]', 'XXXX')}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Penerima & Perihal summary */}
+                          <div className="bg-blue-50/40 p-2.5 rounded-xl border border-blue-100 text-[11px] space-y-1">
+                            <div>
+                              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide block">Tujuan Penerima:</span>
+                              <span className="font-semibold text-slate-800 line-clamp-1">{tmpl.penerima}</span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide block">Perihal:</span>
+                              <span className="font-semibold text-slate-700 line-clamp-1">{tmpl.perihal}</span>
+                            </div>
+                          </div>
+
+                          {/* Ringkasan excerpt */}
+                          <p className="text-[10px] text-slate-500 line-clamp-2 italic leading-relaxed">
+                            "{tmpl.ringkasan.replace(/\n+/g, ' ')}"
+                          </p>
+
+                          {/* Tips box */}
+                          <div className="text-[10px] text-blue-900 bg-blue-50/70 border border-blue-100 p-2.5 rounded-xl font-medium flex items-start gap-1.5">
+                            <span className="shrink-0 text-xs">💡</span>
+                            <span className="leading-snug"><strong>Panduan:</strong> {tmpl.placeholderTips}</span>
+                          </div>
+                        </div>
+
+                        {/* Action buttons: Pratinjau Format & Gunakan Template */}
+                        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-blue-50">
+                          <button
+                            type="button"
+                            onClick={() => setPreviewingTemplate(tmpl)}
+                            className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-xl transition-all cursor-pointer"
+                            title="Lihat Pratinjau Lembaran Resmi GMIT"
+                          >
+                            <Eye className="h-3.5 w-3.5" /> Pratinjau Format
+                          </button>
+                          
+                          <button
+                            type="button"
+                            onClick={() => handleApplyTemplate(tmpl)}
+                            className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-all cursor-pointer shadow-xs active:scale-95"
+                          >
+                            <FileEdit className="h-3.5 w-3.5" /> Gunakan Template
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         )}
       </div>
 
       {/* Advanced Filtering & Search */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col md:flex-row gap-4 items-end">
+      <div className="bg-white border border-blue-100 rounded-2xl p-4 shadow-xs flex flex-col md:flex-row gap-4 items-end">
         {/* Search */}
         <div className="flex-1 w-full space-y-1.5">
-          <label className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
-            <Search className="h-3.5 w-3.5" /> Cari Kata Kunci
+          <label className="text-xs font-semibold text-blue-900 flex items-center gap-1.5">
+            <Search className="h-3.5 w-3.5 text-blue-600" /> Cari Kata Kunci
           </label>
           <div className="relative">
             <input
@@ -983,21 +1131,21 @@ export default function SuratKeluarList({
               placeholder="Cari nomor surat, penerima, perihal..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full text-xs border border-slate-200 rounded-xl pl-9 pr-4 py-2.5 bg-slate-50/50 focus:bg-white focus:outline-hidden"
+              className="w-full text-xs border border-blue-100 rounded-xl pl-9 pr-4 py-2.5 bg-blue-50/40 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
             />
-            <Search className="absolute left-3 top-3 h-3.5 w-3.5 text-slate-400" />
+            <Search className="absolute left-3 top-3 h-3.5 w-3.5 text-blue-400" />
           </div>
         </div>
 
         {/* Sifat filter */}
         <div className="w-full md:w-48 space-y-1.5">
-          <label className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
-            <Filter className="h-3.5 w-3.5" /> Sifat Surat
+          <label className="text-xs font-semibold text-blue-900 flex items-center gap-1.5">
+            <Filter className="h-3.5 w-3.5 text-blue-600" /> Sifat Surat
           </label>
           <select
             value={filterSifat}
             onChange={(e) => setFilterSifat(e.target.value)}
-            className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 bg-white"
+            className="w-full text-xs border border-blue-100 rounded-xl px-3 py-2.5 bg-blue-50/40 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 font-medium"
           >
             <option value="SEMUA">Semua Sifat</option>
             <option value="SANGAT_RAHASIA">Sangat Rahasia</option>
@@ -1008,35 +1156,39 @@ export default function SuratKeluarList({
         </div>
 
         {/* Status filter */}
-        <div className="w-full md:w-48 space-y-1.5">
-          <label className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5" /> Status Surat
+        <div className="w-full md:w-56 space-y-1.5">
+          <label className="text-xs font-semibold text-blue-900 flex items-center gap-1.5">
+            <Sparkles className="h-3.5 w-3.5 text-blue-600" /> Status Alur Surat
           </label>
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
-            className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2.5 bg-white"
+            className="w-full text-xs border border-blue-100 rounded-xl px-3 py-2.5 bg-blue-50/40 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 font-medium"
           >
             <option value="SEMUA">Semua Status</option>
-            <option value="DIKIRIM">Dikirim / Terkirim</option>
-            <option value="DRAFT">Draft / Konsep</option>
+            <option value="DRAFT">Draft / Pengetikan Admin</option>
+            <option value="MENUNGGU_PEMERIKSAAN">Menunggu Pemeriksaan Ka. UPP</option>
+            <option value="PERLU_REVISI">Perlu Revisi Admin</option>
+            <option value="SELESAI_DIPERIKSA">Selesai Diperiksa Ka. UPP</option>
+            <option value="DIKIRIM">Terkirim / Dirilis</option>
+            <option value="DIARSIPKAN">Diarsipkan</option>
           </select>
         </div>
       </div>
 
       {/* Main Outgoing Letters List */}
       {filteredSurat.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-2xl py-12 text-center text-slate-500">
-          <Send className="h-10 w-10 text-slate-300 mx-auto mb-3" />
+        <div className="bg-white border border-blue-100 rounded-2xl py-12 text-center text-slate-500">
+          <Send className="h-10 w-10 text-blue-200 mx-auto mb-3" />
           <p className="text-sm font-semibold text-slate-700">Tidak ada Surat Keluar</p>
           <p className="text-xs text-slate-400 mt-1">Coba sesuaikan kata kunci pencarian atau filter Anda.</p>
         </div>
       ) : (
-        <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+        <div className="bg-white border border-blue-100 rounded-2xl overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
+                <tr className="bg-blue-50/70 border-b border-blue-100 text-[11px] font-bold text-blue-900 uppercase tracking-wider">
                   <th className="py-3 px-4">Tujuan Penerima & No Surat</th>
                   <th className="py-3 px-4">Perihal / Ringkasan</th>
                   <th className="py-3 px-4">Sifat & Tanggal</th>
@@ -1044,34 +1196,53 @@ export default function SuratKeluarList({
                   <th className="py-3 px-4 text-center">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+              <tbody className="divide-y divide-blue-50 text-xs">
                 {filteredSurat.map((sk) => {
                   const creator = users ? users.find(u => u.id === sk.pembuatId) : null;
+                  const linkedSm = sk.suratMasukId ? suratMasukList.find(sm => sm.id === sk.suratMasukId) : null;
+                  const statusMeta = getStatusMeta(sk.status);
                   return (
-                    <tr key={sk.id} className="hover:bg-slate-50/70 transition-colors">
+                    <tr key={sk.id} className="hover:bg-blue-50/40 transition-colors">
                       {/* Column 1: Penerima & No */}
                       <td className="py-3.5 px-4 max-w-[240px]">
                         <div className="flex items-start gap-2.5">
-                          <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg shrink-0 mt-0.5">
+                          <div className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-lg shrink-0 mt-0.5">
                             <UserCheck className="h-4 w-4" />
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <span className="font-semibold text-slate-800 block line-clamp-2">{sk.penerima}</span>
-                            <span className="text-[10px] text-slate-500 font-mono mt-1 block">{sk.noSurat}</span>
+                            <span className="text-[10px] text-slate-500 font-mono mt-1 block truncate">{sk.noSurat}</span>
+                            {sk.noArsip && (
+                              <span className="inline-flex items-center gap-1 text-[9px] font-mono font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded mt-1">
+                                <Archive className="h-2.5 w-2.5" /> {sk.noArsip}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </td>
 
                       {/* Column 2: Perihal */}
-                      <td className="py-3.5 px-4 max-w-[320px]">
+                      <td className="py-3.5 px-4 max-w-[330px]">
                         <div className="space-y-1.5">
                           <span className="font-bold text-slate-800 block line-clamp-2">{sk.perihal}</span>
                           <span className="text-[10px] text-slate-500 block line-clamp-1 italic">{sk.ringkasan}</span>
-                          {creator && (
-                            <span className="inline-flex items-center gap-1 text-[9px] text-emerald-800 bg-emerald-50 border border-emerald-100/50 px-2 py-0.5 rounded-md font-semibold font-sans mt-1">
-                              Pelaksana: {creator.name.split(',')[0]} ({creator.title})
-                            </span>
-                          )}
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            {sk.adminPengetikLabel && (
+                              <span className="inline-flex items-center gap-1 text-[9px] text-blue-800 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md font-bold">
+                                Pengetik: {getAdminPengetikDisplayName(sk.adminPengetikLabel)}
+                              </span>
+                            )}
+                            {creator && !sk.adminPengetikLabel && (
+                              <span className="inline-flex items-center gap-1 text-[9px] text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md font-semibold">
+                                Pelaksana: {creator.name.split(',')[0]}
+                              </span>
+                            )}
+                            {linkedSm && (
+                              <span className="inline-flex items-center gap-1 text-[9px] text-sky-800 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-md font-semibold">
+                                <Link2 className="h-2.5 w-2.5" /> {linkedSm.noAgenda || linkedSm.noSurat}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </td>
 
@@ -1081,26 +1252,52 @@ export default function SuratKeluarList({
                           <span className={`inline-block text-[9px] font-extrabold border px-2 py-0.5 rounded-md ${getSifatColor(sk.sifat)}`}>
                             {sk.sifat}
                           </span>
-                          <div className="flex items-center gap-1 text-[10px] text-slate-500">
-                            <Calendar className="h-3.5 w-3.5 text-slate-400" /> {sk.tanggalSurat}
+                          <div className="flex items-center gap-1 text-[10px] text-slate-500 tabular-nums">
+                            <Calendar className="h-3.5 w-3.5 text-blue-400" /> {sk.tanggalSurat}
                           </div>
                         </div>
                       </td>
 
                       {/* Column 4: Status */}
                       <td className="py-3.5 px-4 text-center">
-                        <span className={`inline-block text-[10px] font-bold px-2 py-1 rounded-full ${
-                          sk.status === 'DIKIRIM' 
-                            ? 'bg-emerald-100 text-emerald-800' 
-                            : 'bg-amber-100 text-amber-800'
-                        }`}>
-                          {sk.status === 'DIKIRIM' ? 'TERKIRIM' : 'DRAFT'}
+                        <span className={`inline-block text-[10px] font-bold px-2.5 py-1 rounded-md ${statusMeta.badgeClass}`}>
+                          {statusMeta.shortLabel}
                         </span>
                       </td>
 
                       {/* Column 5: Action */}
                       <td className="py-3.5 px-4">
-                        <div className="flex items-center justify-center gap-1.5">
+                        <div className="flex items-center justify-center flex-wrap gap-1.5">
+                          {(sk.status === 'DRAFT' || sk.status === 'PERLU_REVISI') && (
+                            <button
+                              type="button"
+                              onClick={() => handleAjukanPemeriksaan(sk)}
+                              className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-bold bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 rounded-lg smooth-transition cursor-pointer"
+                              title="Ajukan pemeriksaan kembali oleh Kepala UPP"
+                            >
+                              <ClipboardCheck className="h-3.5 w-3.5" /> Ajukan Periksa
+                            </button>
+                          )}
+                          {sk.status === 'MENUNGGU_PEMERIKSAAN' && canInspectAsKepalaUpp && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenInspection(sk)}
+                              className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-lg smooth-transition cursor-pointer shadow-3xs"
+                              title="Periksa kembali surat keluar (Kepala UPP)"
+                            >
+                              <ShieldCheck className="h-3.5 w-3.5" /> Periksa
+                            </button>
+                          )}
+                          {(sk.status === 'SELESAI_DIPERIKSA' || sk.status === 'DIKIRIM') && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenArchiveModal(sk)}
+                              className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-bold bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 rounded-lg smooth-transition cursor-pointer"
+                              title="Arsipkan surat keluar yang telah selesai diperiksa"
+                            >
+                              <Archive className="h-3.5 w-3.5" /> Arsipkan
+                            </button>
+                          )}
                           <button
                             onClick={() => {
                               setSelectedLetter(sk);
@@ -1115,7 +1312,7 @@ export default function SuratKeluarList({
                               setSelectedLetter(sk);
                               setActiveDetailTab('preview');
                             }}
-                            className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 rounded-lg smooth-transition cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 rounded-lg smooth-transition cursor-pointer"
                             title="Pratinjau Cetak Surat Resmi Kop GMIT"
                           >
                             <FileText className="h-3.5 w-3.5" /> Cetak
@@ -1151,18 +1348,20 @@ export default function SuratKeluarList({
 
       {/* MODAL 1: CREATE OUTGOING LETTER */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
-          <div className="bg-white rounded-2xl w-full max-w-2xl border border-slate-200 overflow-hidden shadow-2xl my-8">
-            <div className="flex items-center justify-between px-6 py-4 bg-slate-50 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <Send className="h-5 w-5 text-indigo-600" />
-                <h3 className="font-heading font-bold text-slate-800 text-base">
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
+          <div className="bg-white rounded-2xl w-full max-w-2xl border border-blue-100 overflow-hidden shadow-2xl my-8">
+            <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-[#0A234B] via-[#123A78] to-[#174EA6] text-white border-b border-blue-800/30">
+              <div className="flex items-center gap-2.5">
+                <div className="p-1.5 bg-white/15 rounded-lg">
+                  <Send className="h-4.5 w-4.5 text-sky-200" />
+                </div>
+                <h3 className="font-heading font-bold text-white text-base">
                   {editingLetter ? 'Ubah / Edit Surat Keluar' : 'Buat Surat Keluar Baru'}
                 </h3>
               </div>
               <button 
                 onClick={handleCancelCreate}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
+                className="p-1.5 text-blue-100 hover:text-white hover:bg-white/15 rounded-lg cursor-pointer transition"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1170,30 +1369,50 @@ export default function SuratKeluarList({
 
             <form onSubmit={handleCreateSubmit} className="p-6 space-y-4">
               {/* Quick Template Picker inside Modal */}
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-                <span className="text-[10px] text-slate-500 uppercase font-extrabold tracking-wider flex items-center gap-1">
-                  <Sparkles className="h-3.5 w-3.5 text-indigo-600 animate-pulse" /> Muat Template Resmi (Klik untuk mengisi form otomatis)
-                </span>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="bg-blue-50/40 border border-blue-100 rounded-xl p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] text-blue-900 uppercase font-extrabold tracking-wider flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5 text-blue-600" /> Muat Template Resmi MS GMIT (Klik untuk isi otomatis)
+                  </span>
+                  <span className="text-[10px] text-blue-700 font-bold bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md tabular-nums">
+                    {LETTER_TEMPLATES.length} Template
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-40 overflow-y-auto p-1 border border-slate-200/60 rounded-lg bg-white/80 scrollbar-thin">
                   {LETTER_TEMPLATES.map((tmpl) => (
                     <button
                       key={tmpl.id}
                       type="button"
                       onClick={() => {
                         const sequenceNum = String(suratKeluarList.length + 142).padStart(4, '0');
-                        setNewNoSurat(tmpl.code.replace('[INDEX]', sequenceNum));
+                        let code = tmpl.code;
+                        if (code.includes('[INDEX]')) {
+                          code = code.replace('[INDEX]', sequenceNum);
+                        } else if (code.startsWith('....')) {
+                          code = code.replace('....', `${sequenceNum}`);
+                        }
+                        setNewNoSurat(code);
                         setNewPenerima(tmpl.penerima);
                         setNewPerihal(tmpl.perihal);
                         setNewSifat(tmpl.sifat);
                         setNewRingkasan(tmpl.ringkasan);
                         setNewStatus('DRAFT');
-                        const shortName = tmpl.name.split(' ')[0] + '_' + sequenceNum + '.pdf';
+                        setNewTtdType(tmpl.ttdDefault || 'WAKIL');
+                        const cleanPrefix = tmpl.name.replace(/^\d+[\.\s\-]+/g, '').split(' ')[0].replace(/[^a-zA-Z0-9]/g, '_');
+                        const shortName = `${cleanPrefix}_${sequenceNum}.pdf`;
                         setAttachedFile({ name: shortName, size: '420 KB' });
                       }}
-                      className="text-left p-2 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50/50 hover:border-indigo-200 transition-all cursor-pointer group"
+                      className="text-left p-2 rounded-lg border border-blue-100 bg-white hover:bg-blue-50/70 hover:border-blue-300 transition-all cursor-pointer group shadow-3xs flex flex-col justify-between"
                     >
-                      <p className="text-[9px] font-bold text-slate-800 truncate group-hover:text-indigo-700">{tmpl.name}</p>
-                      <span className="text-[8px] text-slate-400 font-mono block truncate mt-0.5">{tmpl.code.replace('[INDEX]', 'XXXX')}</span>
+                      <div>
+                        <div className="flex items-center justify-between gap-1">
+                          <p className="text-[10px] font-bold text-slate-800 truncate group-hover:text-blue-700">{tmpl.name}</p>
+                          <span className="text-[8px] font-bold px-1 py-0.2 rounded uppercase shrink-0 bg-blue-50 text-blue-700">
+                            {tmpl.category.split('_')[0]}
+                          </span>
+                        </div>
+                        <span className="text-[8px] text-slate-400 font-mono block truncate mt-0.5">{tmpl.code.replace('[INDEX]', 'XXXX')}</span>
+                      </div>
                     </button>
                   ))}
                 </div>
@@ -1207,7 +1426,7 @@ export default function SuratKeluarList({
                     placeholder="Contoh: 045/012/UMUM-ASET/2026"
                     value={newNoSurat}
                     onChange={(e) => setNewNoSurat(e.target.value)}
-                    className="w-full text-xs border border-slate-200 rounded-xl p-2.5 bg-slate-50/50 focus:bg-white"
+                    className="w-full text-xs border border-blue-100 rounded-xl p-2.5 bg-blue-50/30 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                   />
                 </div>
                 
@@ -1219,7 +1438,7 @@ export default function SuratKeluarList({
                     placeholder="Contoh: Ke"
                     value={newPenerima}
                     onChange={(e) => setNewPenerima(e.target.value)}
-                    className="w-full text-xs border border-slate-200 rounded-xl p-2.5 bg-slate-50/50 focus:bg-white"
+                    className="w-full text-xs border border-blue-100 rounded-xl p-2.5 bg-blue-50/30 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                   />
                 </div>
               </div>
@@ -1232,7 +1451,7 @@ export default function SuratKeluarList({
                   placeholder="Contoh: Permohonan Sertifikasi Hak Pakai Atas Tanah Kantor"
                   value={newPerihal}
                   onChange={(e) => setNewPerihal(e.target.value)}
-                  className="w-full text-xs border border-slate-200 rounded-xl p-2.5 bg-slate-50/50 focus:bg-white"
+                  className="w-full text-xs border border-blue-100 rounded-xl p-2.5 bg-blue-50/30 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                 />
               </div>
 
@@ -1244,7 +1463,7 @@ export default function SuratKeluarList({
                     required
                     value={newTanggalSurat}
                     onChange={(e) => setNewTanggalSurat(e.target.value)}
-                    className="w-full text-xs border border-slate-200 rounded-xl p-2.5 bg-slate-50/50 focus:bg-white"
+                    className="w-full text-xs border border-blue-100 rounded-xl p-2.5 bg-blue-50/30 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                   />
                 </div>
                 
@@ -1255,7 +1474,7 @@ export default function SuratKeluarList({
                     required
                     value={newTanggalDikirim}
                     onChange={(e) => setNewTanggalDikirim(e.target.value)}
-                    className="w-full text-xs border border-slate-200 rounded-xl p-2.5 bg-slate-50/50 focus:bg-white"
+                    className="w-full text-xs border border-blue-100 rounded-xl p-2.5 bg-blue-50/30 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                   />
                 </div>
 
@@ -1264,7 +1483,7 @@ export default function SuratKeluarList({
                   <select
                     value={newSifat}
                     onChange={(e) => setNewSifat(e.target.value as SifatSurat)}
-                    className="w-full text-xs border border-slate-200 rounded-xl p-2.5 bg-white"
+                    className="w-full text-xs border border-blue-100 rounded-xl p-2.5 bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                   >
                     <option value="BIASA">Biasa</option>
                     <option value="PENTING">Penting</option>
@@ -1276,14 +1495,18 @@ export default function SuratKeluarList({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700">Status Awal Surat</label>
+                  <label className="text-xs font-semibold text-slate-700">Status Alur Surat</label>
                   <select
                     value={newStatus}
                     onChange={(e) => setNewStatus(e.target.value as StatusSuratKeluar)}
-                    className="w-full text-xs border border-slate-200 rounded-xl p-2.5 bg-white"
+                    className="w-full text-xs border border-blue-100 rounded-xl p-2.5 bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                   >
-                    <option value="DIKIRIM">Terkirim / Langsung Dikirim</option>
-                    <option value="DRAFT">Konsep / Masih Draft</option>
+                    <option value="DRAFT">Draft / Pengetikan Admin</option>
+                    <option value="MENUNGGU_PEMERIKSAAN">Ajukan Pemeriksaan Kepala UPP</option>
+                    <option value="PERLU_REVISI">Perlu Revisi Admin</option>
+                    <option value="SELESAI_DIPERIKSA">Selesai Diperiksa Kepala UPP</option>
+                    <option value="DIKIRIM">Terkirim / Dirilis</option>
+                    <option value="DIARSIPKAN">Diarsipkan</option>
                   </select>
                 </div>
 
@@ -1294,7 +1517,7 @@ export default function SuratKeluarList({
                   <select
                     value={newTtdType}
                     onChange={(e) => setNewTtdType(e.target.value as any)}
-                    className="w-full text-xs border border-slate-200 rounded-xl p-2.5 bg-white font-medium"
+                    className="w-full text-xs border border-blue-100 rounded-xl p-2.5 bg-white font-medium focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                   >
                     <option value="WAKIL">Wakil Ketua & Wakil Sekretaris (Standard)</option>
                     <option value="UTAMA">Ketua & Sekretaris Majelis Sinode</option>
@@ -1307,6 +1530,38 @@ export default function SuratKeluarList({
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700">Petugas Pengetik (Admin 1 / 2 / 3)</label>
+                  <select
+                    value={newAdminPengetikLabel}
+                    onChange={(e) => setNewAdminPengetikLabel(e.target.value)}
+                    className="w-full text-xs border border-blue-100 rounded-xl p-2.5 bg-white font-medium focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                  >
+                    <option value="">-- Sesuai Akun Pembuat --</option>
+                    <option value="Admin 1">Admin 1 — {ADMIN_PENGETIK_NAMES['Admin 1']}</option>
+                    <option value="Admin 2">Admin 2 — {ADMIN_PENGETIK_NAMES['Admin 2']}</option>
+                    <option value="Admin 3">Admin 3 — {ADMIN_PENGETIK_NAMES['Admin 3']}</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700">Tautkan Surat Masuk / Disposisi Asal</label>
+                  <select
+                    value={newSuratMasukId}
+                    onChange={(e) => setNewSuratMasukId(e.target.value)}
+                    className="w-full text-xs border border-blue-100 rounded-xl p-2.5 bg-white font-medium focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                  >
+                    <option value="">-- Tidak Ditautkan --</option>
+                    {suratMasukList.map(sm => (
+                      <option key={sm.id} value={sm.id}>
+                        {(sm.noAgenda || sm.noSurat)} — {sm.perihal.slice(0, 45)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-700">Isi Ringkas / Deskripsi Dokumen <span className="text-red-500">*</span></label>
                 <textarea
@@ -1315,7 +1570,7 @@ export default function SuratKeluarList({
                   placeholder="Ketik ringkasan pokok draf surat keluar di sini..."
                   value={newRingkasan}
                   onChange={(e) => setNewRingkasan(e.target.value)}
-                  className="w-full text-xs border border-slate-200 rounded-xl p-2.5 bg-slate-50/50 focus:bg-white"
+                  className="w-full text-xs border border-blue-100 rounded-xl p-2.5 bg-blue-50/30 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                 />
               </div>
 
@@ -1331,8 +1586,8 @@ export default function SuratKeluarList({
                   onClick={() => fileInputRef.current?.click()}
                   className={`border-2 border-dashed rounded-xl p-4 text-center cursor-pointer transition-colors ${
                     dragActive 
-                      ? 'border-indigo-500 bg-indigo-50/30' 
-                      : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/30'
+                      ? 'border-blue-500 bg-blue-50/40' 
+                      : 'border-blue-200 hover:border-blue-300 hover:bg-blue-50/30'
                   }`}
                 >
                   <input
@@ -1344,9 +1599,9 @@ export default function SuratKeluarList({
                   />
                   
                   {attachedFile ? (
-                    <div className="flex items-center justify-between bg-indigo-50/50 border border-indigo-100 rounded-lg p-2.5 text-left text-xs max-w-md mx-auto" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center justify-between bg-blue-50/60 border border-blue-200 rounded-lg p-2.5 text-left text-xs max-w-md mx-auto" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center gap-2">
-                        <FileText className="h-4 w-4 text-indigo-600 shrink-0" />
+                        <FileText className="h-4 w-4 text-blue-600 shrink-0" />
                         <div className="truncate">
                           <p className="font-semibold text-slate-800 truncate">{attachedFile.name}</p>
                           <p className="text-[10px] text-slate-500">{attachedFile.size}</p>
@@ -1362,15 +1617,15 @@ export default function SuratKeluarList({
                     </div>
                   ) : (
                     <div className="space-y-1">
-                      <UploadCloud className="h-8 w-8 text-slate-400 mx-auto" />
-                      <p className="text-xs font-semibold text-slate-600">Seret & lepas dokumen di sini, atau <span className="text-indigo-600 hover:underline">pilih file</span></p>
+                      <UploadCloud className="h-8 w-8 text-blue-400 mx-auto" />
+                      <p className="text-xs font-semibold text-slate-600">Seret & lepas dokumen di sini, atau <span className="text-blue-600 hover:underline">pilih file</span></p>
                       <p className="text-[10px] text-slate-400">PDF atau Word hingga 10MB (Akan diarsip secara digital)</p>
                     </div>
                   )}
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-blue-100">
                 <button
                   type="button"
                   onClick={handleCancelCreate}
@@ -1380,9 +1635,9 @@ export default function SuratKeluarList({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 cursor-pointer"
+                  className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 cursor-pointer shadow-xs"
                 >
-                  {editingLetter ? 'Simpan Perubahan' : 'Daftarkan & Kirim Surat'}
+                  {editingLetter ? 'Simpan Perubahan' : 'Simpan Surat Keluar'}
                 </button>
               </div>
             </form>
@@ -1392,31 +1647,31 @@ export default function SuratKeluarList({
 
       {/* MODAL 2: DETAIL SURAT KELUAR */}
       {selectedLetter && (
-        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
-          <div className={`bg-white rounded-2xl w-full ${activeDetailTab === 'preview' ? 'max-w-4xl' : 'max-w-lg'} border border-slate-200 overflow-hidden shadow-2xl my-8 transition-all duration-300`}>
-            <div className="flex items-center justify-between px-6 py-4 bg-slate-50 border-b border-slate-100">
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
+          <div className={`bg-white rounded-2xl w-full ${activeDetailTab === 'preview' ? 'max-w-4xl' : 'max-w-lg'} border border-blue-100 overflow-hidden shadow-2xl my-8 transition-all duration-300`}>
+            <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-[#0A234B] via-[#123A78] to-[#174EA6] text-white border-b border-blue-800/30">
               <div>
                 <span className={`inline-block text-[9px] font-bold border px-2 py-0.5 rounded-md mb-1 ${getSifatColor(selectedLetter.sifat)}`}>
                   Sifat: {selectedLetter.sifat}
                 </span>
-                <h3 className="font-heading font-bold text-slate-800 text-base">Detail Surat Keluar</h3>
+                <h3 className="font-heading font-bold text-white text-base">Detail Surat Keluar</h3>
               </div>
               <button 
                 onClick={() => setSelectedLetter(null)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg"
+                className="p-1.5 text-blue-100 hover:text-white hover:bg-white/15 rounded-lg cursor-pointer transition"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {/* Tab Swapper Header */}
-            <div className="flex border-b border-slate-200 bg-slate-50/50">
+            <div className="flex border-b border-blue-100 bg-blue-50/40">
               <button
                 onClick={() => setActiveDetailTab('detail')}
                 className={`flex-1 py-3 text-xs font-bold border-b-2 transition-all ${
                   activeDetailTab === 'detail'
-                    ? 'border-indigo-600 text-indigo-600 bg-white'
-                    : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-50'
+                    ? 'border-blue-600 text-blue-700 bg-white'
+                    : 'border-transparent text-slate-500 hover:text-blue-800 hover:bg-blue-50/50'
                 }`}
               >
                 Informasi & Log Surat
@@ -1425,11 +1680,11 @@ export default function SuratKeluarList({
                 onClick={() => setActiveDetailTab('preview')}
                 className={`flex-1 py-3 text-xs font-bold border-b-2 transition-all flex items-center justify-center gap-1.5 ${
                   activeDetailTab === 'preview'
-                    ? 'border-indigo-600 text-indigo-600 bg-white'
-                    : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-50'
+                    ? 'border-blue-600 text-blue-700 bg-white'
+                    : 'border-transparent text-slate-500 hover:text-blue-800 hover:bg-blue-50/50'
                 }`}
               >
-                <Sparkles className="h-3.5 w-3.5 text-indigo-600 animate-pulse" />
+                <Sparkles className="h-3.5 w-3.5 text-blue-600" />
                 📄 Pratinjau Kertas Kop Surat Resmi
               </button>
             </div>
@@ -1474,35 +1729,80 @@ export default function SuratKeluarList({
                     </div>
                   </div>
                   <div className="space-y-1">
-                    <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">Status Pengiriman</span>
+                    <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">Status Alur Surat</span>
                     <div className="mt-1">
-                      <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${
-                        selectedLetter.status === 'DIKIRIM' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                      }`}>
-                        {selectedLetter.status === 'DIKIRIM' ? 'DIKIRIM / TERBIT' : 'KONSEP / DRAFT'}
+                      <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${getStatusMeta(selectedLetter.status).badgeClass}`}>
+                        {getStatusMeta(selectedLetter.status).label}
                       </span>
                     </div>
                   </div>
                 </div>
 
-                {(() => {
-                  const creator = users ? users.find(u => u.id === selectedLetter.pembuatId) : null;
-                  if (!creator) return null;
+                {/* Linked Surat Masuk Info */}
+                {selectedLetter.suratMasukId && (() => {
+                  const linkedSm = suratMasukList.find(sm => sm.id === selectedLetter.suratMasukId);
+                  if (!linkedSm) return null;
                   return (
-                    <div className="space-y-1 bg-emerald-50/20 border border-emerald-100/30 p-3.5 rounded-xl">
-                      <span className="text-[10px] text-emerald-800 font-bold uppercase tracking-wide block mb-1">Staf Pelaksana Pembuat Draf</span>
-                      <div className="flex items-start gap-2 text-xs">
-                        <UserCheck className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-                        <div>
-                          <div className="font-bold text-slate-800">{creator.name}</div>
-                          <div className="text-[10px] text-slate-500">{creator.title}</div>
-                        </div>
-                      </div>
+                    <div className="p-3 bg-sky-50/70 border border-sky-200 rounded-xl text-xs space-y-1">
+                      <span className="text-[10px] text-sky-800 font-extrabold uppercase tracking-wide flex items-center gap-1.5">
+                        <Link2 className="h-3.5 w-3.5" /> Tindak Lanjut Dari Surat Masuk & Disposisi
+                      </span>
+                      <p className="font-bold text-slate-800">{linkedSm.perihal}</p>
+                      <p className="text-[11px] text-slate-600">
+                        Agenda: <span className="font-mono font-semibold">{linkedSm.noAgenda || linkedSm.noSurat}</span> · Asal: {linkedSm.asalSurat}
+                      </p>
                     </div>
                   );
                 })()}
 
-                <div className="grid grid-cols-2 gap-4 text-xs">
+                {/* Pengetik, Pemeriksaan Ka. UPP, dan Pengarsipan Info */}
+                {(selectedLetter.adminPengetikLabel || selectedLetter.pembuatId) && (
+                  <div className="space-y-1 bg-blue-50/40 border border-blue-100 p-3.5 rounded-xl">
+                    <span className="text-[10px] text-blue-800 font-bold uppercase tracking-wide block mb-1">Petugas Pengetik (Penunjukan Kepala UPP)</span>
+                    <div className="flex items-start gap-2 text-xs">
+                      <UserCheck className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="font-bold text-slate-800">
+                          {getAdminPengetikDisplayName(
+                            selectedLetter.adminPengetikLabel,
+                            users?.find(u => u.id === selectedLetter.pembuatId)?.name
+                          )}
+                        </div>
+                        {users?.find(u => u.id === selectedLetter.pembuatId) && (
+                          <div className="text-[10px] text-slate-500">
+                            {users.find(u => u.id === selectedLetter.pembuatId)?.name} ({users.find(u => u.id === selectedLetter.pembuatId)?.title})
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {selectedLetter.diperiksaOleh && (
+                  <div className="p-3.5 bg-amber-50/60 border border-amber-200 rounded-xl text-xs space-y-1">
+                    <span className="text-[10px] text-amber-800 font-extrabold uppercase tracking-wide flex items-center gap-1.5">
+                      <ShieldCheck className="h-3.5 w-3.5" /> Hasil Pemeriksaan Kepala UPP Umum dan Kerumahtanggaan
+                    </span>
+                    <p className="font-bold text-slate-800">Diperiksa oleh: {selectedLetter.diperiksaOleh} ({selectedLetter.tanggalDiperiksa || '-'})</p>
+                    {selectedLetter.catatanPemeriksaanUpp && (
+                      <p className="text-[11px] text-slate-700 italic">"{selectedLetter.catatanPemeriksaanUpp}"</p>
+                    )}
+                  </div>
+                )}
+
+                {selectedLetter.noArsip && (
+                  <div className="p-3.5 bg-indigo-50/70 border border-indigo-200 rounded-xl text-xs space-y-1">
+                    <span className="text-[10px] text-indigo-800 font-extrabold uppercase tracking-wide flex items-center gap-1.5">
+                      <Archive className="h-3.5 w-3.5" /> Data Pengarsipan Surat
+                    </span>
+                    <p className="font-mono font-bold text-indigo-950">No. Arsip: {selectedLetter.noArsip}</p>
+                    <p className="text-[11px] text-slate-600">
+                      Diarsipkan tanggal {selectedLetter.tanggalDiarsipkan || '-'} oleh {selectedLetter.diarsipkanOleh || 'Arsiparis'}
+                    </p>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-4 text-xs tabular-nums">
                   <div>
                     <span className="text-[10px] text-slate-400 font-bold uppercase block">Tanggal Surat</span>
                     <span className="text-slate-700 font-medium">{selectedLetter.tanggalSurat}</span>
@@ -1510,7 +1810,7 @@ export default function SuratKeluarList({
                   <div>
                     <span className="text-[10px] text-slate-400 font-bold uppercase block">Tanggal Kirim / Rilis</span>
                     <span className="text-slate-700 font-medium">
-                      {selectedLetter.status === 'DIKIRIM' ? selectedLetter.tanggalDikirim : 'Belum dirilis'}
+                      {(selectedLetter.status === 'DIKIRIM' || selectedLetter.status === 'DIARSIPKAN') ? selectedLetter.tanggalDikirim : 'Belum dirilis'}
                     </span>
                   </div>
                 </div>
@@ -1523,9 +1823,9 @@ export default function SuratKeluarList({
                 </div>
 
                 {selectedLetter.fileName && (
-                  <div className="p-3 bg-indigo-50/50 border border-indigo-100 rounded-xl flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <FileText className="h-5 w-5 text-indigo-600 shrink-0" />
+                  <div className="p-3 bg-blue-50/60 border border-blue-200 rounded-xl flex items-center justify-between">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <FileText className="h-5 w-5 text-blue-600 shrink-0" />
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-slate-800 truncate">{selectedLetter.fileName}</p>
                         <p className="text-[10px] text-slate-500">{selectedLetter.fileSize || '850 KB'}</p>
@@ -1536,7 +1836,7 @@ export default function SuratKeluarList({
                         <a
                           href={selectedLetter.fileUrl}
                           download={selectedLetter.fileName}
-                          className="p-2 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-100/50 rounded-lg shrink-0 cursor-pointer"
+                          className="p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-100/60 rounded-lg shrink-0 cursor-pointer"
                           title="Unduh berkas lampiran"
                         >
                           <Download className="h-4 w-4" />
@@ -1545,8 +1845,9 @@ export default function SuratKeluarList({
                     ) : (
                       <button
                         type="button"
-                        onClick={() => alert('Mensimulasikan unduhan file draft/arsip surat keluar.')}
-                        className="p-2 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-100/50 rounded-lg shrink-0 cursor-pointer"
+                        onClick={() => handleDownloadSummaryFile(selectedLetter)}
+                        className="p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-100/60 rounded-lg shrink-0 cursor-pointer"
+                        title="Unduh ringkasan arsip surat"
                       >
                         <Download className="h-4 w-4" />
                       </button>
@@ -1554,19 +1855,69 @@ export default function SuratKeluarList({
                   </div>
                 )}
 
-                {/* Render Send button for draft letters (ADMIN only) */}
-                {selectedLetter.status === 'DRAFT' && currentUser.role === 'ADMIN' && (
-                  <div className="border-t border-slate-100 pt-4 bg-amber-50/30 p-3 rounded-xl border border-amber-100/50">
-                    <p className="text-xs text-amber-800 mb-2 font-medium">
-                      Surat ini masih berstatus <strong>Draft</strong>. Rilis dan kirim surat ini agar nomor terdaftar resmi di buku agenda luar.
+                {/* WORKFLOW ACTION PANEL A: Draft / Perlu Revisi -> Ajukan Pemeriksaan Kepala UPP */}
+                {(selectedLetter.status === 'DRAFT' || selectedLetter.status === 'PERLU_REVISI') && (
+                  <div className="bg-amber-50/60 p-3.5 rounded-xl border border-amber-200 space-y-2.5">
+                    <p className="text-xs text-amber-900 font-medium">
+                      {selectedLetter.status === 'PERLU_REVISI'
+                        ? 'Surat ini dikembalikan Kepala UPP untuk revisi. Setelah selesai diperbaiki, ajukan kembali untuk diperiksa.'
+                        : 'Surat keluar telah diketik sebagai draf. Ajukan kepada Kepala UPP Umum dan Kerumahtanggaan untuk diperiksa kembali.'}
                     </p>
                     <button
                       type="button"
-                      onClick={() => handleMarkAsSent(selectedLetter.id)}
-                      className="w-full flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition-colors cursor-pointer"
+                      onClick={() => handleAjukanPemeriksaan(selectedLetter)}
+                      className="w-full flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 rounded-xl shadow-xs transition-colors cursor-pointer"
                     >
-                      <CheckCircle className="h-4 w-4" /> Tandai Terkirim Sekarang
+                      <ClipboardCheck className="h-4 w-4" /> Ajukan Pemeriksaan Kepala UPP
                     </button>
+                  </div>
+                )}
+
+                {/* WORKFLOW ACTION PANEL B: Menunggu Pemeriksaan -> Kepala UPP Periksa Kembali */}
+                {selectedLetter.status === 'MENUNGGU_PEMERIKSAAN' && canInspectAsKepalaUpp && (
+                  <div className="bg-blue-50/70 p-3.5 rounded-xl border border-blue-200 space-y-2.5">
+                    <p className="text-xs text-blue-900 font-semibold">
+                      Pemeriksaan Kembali oleh Kepala UPP Umum dan Kerumahtanggaan
+                    </p>
+                    <p className="text-[11px] text-slate-600">
+                      Tinjau ketikan surat keluar ini. Setelah selesai diperiksa, surat siap diterbitkan dan diarsipkan.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenInspection(selectedLetter)}
+                      className="w-full flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs transition-colors cursor-pointer"
+                    >
+                      <ShieldCheck className="h-4 w-4" /> Periksa Kembali (Kepala UPP)
+                    </button>
+                  </div>
+                )}
+
+                {/* WORKFLOW ACTION PANEL C: Selesai Diperiksa / Dikirim -> Kirim & Arsipkan */}
+                {(selectedLetter.status === 'SELESAI_DIPERIKSA' || selectedLetter.status === 'DIKIRIM') && (
+                  <div className="bg-indigo-50/70 p-3.5 rounded-xl border border-indigo-200 space-y-2.5">
+                    <p className="text-xs text-indigo-950 font-semibold">
+                      {selectedLetter.status === 'SELESAI_DIPERIKSA'
+                        ? 'Surat telah selesai diperiksa oleh Kepala UPP Umum dan Kerumahtanggaan. Langkah akhir: kirim dan/atau arsipkan surat ini.'
+                        : 'Surat telah terkirim/dirilis. Silakan arsipkan ke buku arsip resmi Sinode GMIT.'}
+                    </p>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      {selectedLetter.status === 'SELESAI_DIPERIKSA' && (
+                        <button
+                          type="button"
+                          onClick={() => handleMarkAsSent(selectedLetter.id)}
+                          className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition-colors cursor-pointer"
+                        >
+                          <Send className="h-3.5 w-3.5" /> Tandai Terkirim
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleOpenArchiveModal(selectedLetter)}
+                        className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs transition-colors cursor-pointer"
+                      >
+                        <Archive className="h-3.5 w-3.5" /> Arsipkan Surat
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -1574,7 +1925,7 @@ export default function SuratKeluarList({
               /* PREVIEW TAB CONTENT - REAL-TIME PAPERSHEET MOCKUP */
               <div className="p-6 bg-slate-100 overflow-y-auto max-h-[70vh] space-y-4">
                 {/* Visual Options Toolbar */}
-                <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs sticky top-0 z-10">
+                <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white p-3.5 rounded-xl border border-blue-100 shadow-xs sticky top-0 z-10">
                   <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3.5 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wide">Kop Warna:</span>
@@ -1612,7 +1963,7 @@ export default function SuratKeluarList({
                             ttdType: e.target.value as any
                           });
                         }}
-                        className="text-[10px] font-bold border border-slate-200 rounded-lg px-2 py-1 bg-white focus:outline-hidden text-slate-700 focus:ring-1 focus:ring-indigo-500 flex-1 sm:flex-initial"
+                        className="text-[10px] font-bold border border-blue-200 rounded-lg px-2 py-1 bg-white focus:outline-hidden text-slate-700 focus:ring-2 focus:ring-blue-500/20 flex-1 sm:flex-initial"
                       >
                         <option value="WAKIL">Wakil Ketua & Wakil Sekretaris</option>
                         <option value="UTAMA">Ketua & Sekretaris Majelis Sinode</option>
@@ -1668,200 +2019,33 @@ export default function SuratKeluarList({
                         `);
                         printWindow.document.close();
                       } else {
-                        alert('Gagal membuka jendela cetak. Pastikan pop-up diperbolehkan di browser Anda.');
+                        showToast('Gagal membuka jendela cetak. Pastikan pop-up diperbolehkan di browser Anda.');
                       }
                     }}
-                    className="w-full md:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-sm transition-all active:scale-95 cursor-pointer shrink-0"
+                    className="w-full md:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow-sm transition-all active:scale-95 cursor-pointer shrink-0"
                   >
                     <Download className="h-4 w-4" /> Cetak Lembaran Resmi (PDF)
                   </button>
                 </div>
 
-                {/* A4 Paper replica container */}
-                <div 
-                  id="gmit-print-sheet" 
-                  className="bg-white shadow-md p-6 sm:p-10 border border-slate-300 rounded-lg mx-auto w-full max-w-[720px] text-slate-800 text-[10px] leading-relaxed relative flex flex-col justify-between min-h-[920px] select-text"
-                  style={{ fontFamily: "'Inter', sans-serif" }}
-                >
-                  <div>
-                    {/* Official Kop Surat Box */}
-                    <div 
-                      className={`border border-black p-3 flex items-center gap-3 text-center ${
-                        printColored 
-                          ? 'border-black' 
-                          : 'bg-slate-50 border-slate-400'
-                      }`}
-                      style={printColored ? { backgroundColor: '#FF00FF' } : undefined}
-                      id="gmit-kop-header-container"
-                    >
-                      <div className="shrink-0 flex items-center justify-center" id="gmit-logo-svg-wrapper" style={{ width: '2.01cm', height: '2.81cm' }}>
-                        <GmitLogo style={{ width: '2.01cm', height: '2.81cm' }} className="object-contain" />
-                      </div>
-                      
-                      <div className="flex-1">
-                        <h1 className="text-[12px] font-black tracking-wide text-slate-900 uppercase">GEREJA MASEHI INJILI DI TIMOR</h1>
-                        <h2 className="text-[8px] font-bold text-slate-800 tracking-wide mt-0.5 uppercase">(GBM GPI dan Anggota PGI)</h2>
-                        <h3 className="text-sm font-black text-slate-900 tracking-wider mt-0.5 uppercase">MAJELIS SINODE</h3>
-                        <p className="text-[8px] text-slate-600 font-medium mt-0.5">Jln. S. K. Lerik Kota Baru Telp. (0380) 8438423, Fax. 831182,</p>
-                        <p className="text-[8px] text-blue-700 font-bold mt-0.5">
-                          E-mail: <span className="underline">infokom.gmit@yahoo.com</span>, <span className="underline">sinodegmitkupang@gmail.com</span>, Website: <span className="underline">www.sinodegmit.or.id</span>
-                        </p>
-                      </div>
-                    </div>
-
-                    {isRekomendasi && parsedRekomendasi ? (
-                      <div>
-                        {/* 1. Title */}
-                        <div className="text-center mt-6 mb-5">
-                          <h2 className="text-[14px] font-black tracking-widest text-slate-900 underline uppercase">REKOMENDASI</h2>
-                          <p className="text-[9px] font-bold text-slate-800 mt-1">Nomor: {selectedLetter.noSurat}</p>
-                          <p className="text-[9px] font-bold text-slate-800">Tanggal: {formatIndonesianDate(selectedLetter.tanggalSurat)}</p>
-                        </div>
-
-                        {/* 2. Structured Fields */}
-                        <div className="mt-6 space-y-4 text-[10px] text-slate-900 font-medium">
-                          <div className="grid grid-cols-12 gap-1">
-                            <span className="col-span-3 font-bold text-slate-800">Dari</span>
-                            <span className="col-span-1 text-center">:</span>
-                            <span className="col-span-8 font-extrabold text-slate-950">{parsedRekomendasi.dari}</span>
-                          </div>
-                          
-                          <div className="grid grid-cols-12 gap-1">
-                            <span className="col-span-3 font-bold text-slate-800">Diberikan kepada</span>
-                            <span className="col-span-1 text-center">:</span>
-                            <span className="col-span-8 font-extrabold text-slate-950">{parsedRekomendasi.diberikanKepada}</span>
-                          </div>
-
-                          <div className="grid grid-cols-12 gap-1">
-                            <span className="col-span-3 font-bold text-slate-800">Untuk Keperluan</span>
-                            <span className="col-span-1 text-center">:</span>
-                            <span className="col-span-8 text-slate-900 leading-relaxed">{parsedRekomendasi.keperluan}</span>
-                          </div>
-
-                          <div className="grid grid-cols-12 gap-1 items-start">
-                            <span className="col-span-3 font-bold text-slate-800">Keterangan</span>
-                            <span className="col-span-1 text-center">:</span>
-                            <div className="col-span-8 space-y-1.5 text-slate-900">
-                              {parsedRekomendasi.keteranganLines.map((line, idx) => (
-                                <div key={idx} className="flex items-start gap-1.5">
-                                  <span className="font-bold shrink-0">{idx + 1}.</span>
-                                  <span className="leading-relaxed">{line}</span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* 3. Closing text */}
-                        <p className="mt-8 mb-6 text-[10px] text-justify text-slate-900 leading-relaxed font-semibold">
-                          Demikian Rekomendasi ini dibuat dan diberikan kepada yang bersangkutan untuk dipergunakan sebagaimana mestinya.
-                        </p>
-                      </div>
-                    ) : (
-                      <>
-                        {/* Metadata line block */}
-                        <div className="grid grid-cols-12 gap-1 mt-4 text-[10px]">
-                          <div className="col-span-7 space-y-1">
-                            <div className="flex">
-                              <span className="w-16 font-semibold text-slate-500">Nomor</span>
-                              <span className="mr-1.5">:</span>
-                              <span className="font-mono font-bold text-slate-950">{selectedLetter.noSurat}</span>
-                            </div>
-                            <div className="flex">
-                              <span className="w-16 font-semibold text-slate-500">Lampiran</span>
-                              <span className="mr-1.5">:</span>
-                              <span className="text-slate-800">-</span>
-                            </div>
-                            <div className="flex">
-                              <span className="w-16 font-semibold text-slate-500">Hal</span>
-                              <span className="mr-1.5">:</span>
-                              <span className="font-bold text-slate-900 underline">{selectedLetter.perihal}</span>
-                            </div>
-                          </div>
-
-                          <div className="col-span-5 text-right font-bold text-slate-900">
-                            Kupang, {formatIndonesianDate(selectedLetter.tanggalSurat)}
-                          </div>
-                        </div>
-
-                        {/* Recipient area */}
-                        <div className="mt-5 space-y-0.5 text-[10px]">
-                          <p className="font-bold text-slate-900">Kepada : Yang Terhormat</p>
-                          <div className="pl-4 font-bold text-slate-950 whitespace-pre-line">{selectedLetter.penerima}</div>
-                          {!selectedLetter.penerima.toLowerCase().includes('masing') && (
-                            <p className="pl-4 text-slate-700 font-medium">Masing - masing</p>
-                          )}
-                          <p className="pl-4 text-slate-600">di -</p>
-                          <p className="pl-10 font-bold text-slate-950">Tempat</p>
-                        </div>
-
-                        {/* Verse block (Mikha 6:8) */}
-                        <div className="my-5 text-center italic text-slate-800 font-semibold tracking-wide text-[10px]">
-                          Lakukan Keadilan, Cintai Kesetiaan dan Hidup Rendah Hati di Hadapan Allah (Mikha 6:8)
-                        </div>
-
-                        {/* Body content */}
-                        <div className="space-y-3 text-justify text-[10px] text-slate-900 leading-relaxed font-medium">
-                          {selectedLetter.ringkasan.includes('Salam damai') ? (
-                            <div className="whitespace-pre-line leading-relaxed">{selectedLetter.ringkasan}</div>
-                          ) : (
-                            <div className="space-y-2">
-                              <p>Salam damai dalam Kasih Yesus Kristus,</p>
-                              <p>Semoga kami menjumpai Bapak/Ibu dalam keadaan damai sejahtera.</p>
-                              <div className="whitespace-pre-line py-2 leading-relaxed">
-                                {selectedLetter.ringkasan}
-                              </div>
-                              <p>Demikian penyampaian kami, atas perhatian dan kerja samanya, kami ucapkan terima kasih. Tuhan Yesus memberkati.</p>
-                            </div>
-                          )}
-                        </div>
-                      </>
-                    )}
-                  </div>
-
-                  {/* Signatures & bottom list block */}
-                  <div className="mt-8 space-y-6">
-                    {/* Signature block */}
-                    {renderSignatures(selectedLetter.ttdType)}
-
-                    {/* Tembusan for Rekomendasi */}
-                    {isRekomendasi && parsedRekomendasi && (
-                      <div className="text-[9px] text-slate-800 space-y-0.5 border-t border-slate-100 pt-2 text-left max-w-md">
-                        <p className="font-bold text-slate-900 underline uppercase tracking-wider text-[8px]">Tembusan disampaikan dengan hormat kepada:</p>
-                        <div className="pl-3 space-y-0.5 font-medium">
-                          {parsedRekomendasi.tembusanLines.map((line, idx) => (
-                            <p key={idx}>{idx + 1}. {line}</p>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Dynamic bottom board member banner */}
-                    <div 
-                      className={`border p-2.5 rounded-lg text-[8px] text-slate-800 text-center leading-relaxed ${
-                        printColored 
-                          ? 'border-black' 
-                          : 'bg-slate-50 border-slate-300'
-                      }`}
-                      style={printColored ? { backgroundColor: '#FF00FF' } : undefined}
-                      id="gmit-board-footer-box"
-                    >
-                      <p className="font-extrabold text-slate-950 uppercase tracking-wider border-b border-black/10 pb-0.5 mb-1">
-                        Susunan Majelis Sinode GMIT Periode 2024 – 2027 :
-                      </p>
-                      <p className="font-bold text-slate-900">
-                        <strong>Ketua:</strong> Pdt. Semuel B. Pandie, S.Th · <strong>Wakil Ketua:</strong> Pdt. Saneb Y. Ena Blegur, S.Th · <strong>Sekretaris:</strong> Pdt. Lay Abdi Karya Wenyi, M.Si · <strong>Wakil Sekretaris:</strong> Pdt. Zimrat M. S. Karmany, M.Th · <strong>Bendahara:</strong> Pnt. Yefta Sanam SE, MM
-                      </p>
-                      <p className="font-semibold text-slate-700 mt-0.5 italic">
-                        <strong>Anggota-Anggota:</strong> Pnt. Ir. Emelia J. Nomleni · Pnt. Dr. Fredrik A. Kande · Pnt. Dorce W. Bolla, SH · Pnt. Dr. Rolland Fanggidae, S.Si Teol, MM
-                      </p>
-                    </div>
-                  </div>
-                </div>
+                {/* A4 Paper replica container rendered via OfficialLetterSheet */}
+                <OfficialLetterSheet
+                  letter={{
+                    noSurat: selectedLetter.noSurat,
+                    penerima: selectedLetter.penerima,
+                    perihal: selectedLetter.perihal,
+                    tanggalSurat: selectedLetter.tanggalSurat,
+                    ringkasan: selectedLetter.ringkasan,
+                    sifat: selectedLetter.sifat,
+                    ttdType: selectedLetter.ttdType,
+                  }}
+                  printColored={printColored}
+                  containerId="gmit-print-sheet"
+                />
               </div>
             )}
 
-             <div className="flex items-center justify-between px-6 py-4 bg-slate-50 border-t border-slate-100">
+             <div className="flex items-center justify-between px-6 py-4 bg-blue-50/40 border-t border-blue-100">
               <div>
                 {(currentUser.role === 'ADMIN' || currentUser.role === 'STAF' || currentUser.role === 'PIMPINAN') && (
                   <button
@@ -1879,7 +2063,7 @@ export default function SuratKeluarList({
               </div>
               <button
                 onClick={() => setSelectedLetter(null)}
-                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold text-blue-700 bg-white border border-blue-200 rounded-xl hover:bg-blue-50 cursor-pointer"
               >
                 Tutup
               </button>
@@ -1888,10 +2072,124 @@ export default function SuratKeluarList({
         </div>
       )}
 
+      {/* MODAL: PRATINJAU FORMAT TEMPLATE RESMI GMIT */}
+      {previewingTemplate && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
+          <div className="bg-white rounded-2xl w-full max-w-4xl border border-blue-100 overflow-hidden shadow-2xl my-6 flex flex-col max-h-[90vh] animate-fade-in">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between px-6 py-3.5 bg-gradient-to-r from-[#0A234B] via-[#123A78] to-[#174EA6] text-white border-b border-blue-800/30">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-white/15 text-sky-200 rounded-xl">
+                  <Sparkles className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="font-heading font-bold text-sm text-white flex items-center gap-2 flex-wrap">
+                    <span>Pratinjau Format Template Surat Keluar Resmi</span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 bg-white/15 text-sky-100 border border-white/20 rounded-md font-bold">
+                      {previewingTemplate.code.replace('[INDEX]', '0142')}
+                    </span>
+                  </h3>
+                  <p className="text-[11px] text-blue-200 font-medium">
+                    {previewingTemplate.name}
+                  </p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setPreviewingTemplate(null)}
+                className="p-1.5 text-blue-100 hover:text-white rounded-lg hover:bg-white/15 cursor-pointer transition"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Toolbar options */}
+            <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-2.5 bg-blue-50/60 border-b border-blue-100">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-bold text-slate-500 uppercase">Kop Warna:</span>
+                <button
+                  type="button"
+                  onClick={() => setTemplatePreviewColored(true)}
+                  className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border transition-all cursor-pointer ${
+                    templatePreviewColored 
+                      ? 'bg-[#FF00FF] border-pink-600 text-white font-black' 
+                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  Warna (#FF00FF)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTemplatePreviewColored(false)}
+                  className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border transition-all cursor-pointer ${
+                    !templatePreviewColored 
+                      ? 'bg-slate-800 border-slate-800 text-white font-bold' 
+                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  Grayscale
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-slate-600 font-semibold bg-white border border-blue-100 px-3 py-1 rounded-lg">
+                  Kategori: <strong className="text-blue-900">{previewingTemplate.category}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleApplyTemplate(previewingTemplate)}
+                  className="flex items-center gap-1.5 px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer transition-all active:scale-95"
+                >
+                  <FileEdit className="h-3.5 w-3.5" /> Gunakan Template Ini Sekarang
+                </button>
+              </div>
+            </div>
+
+            {/* Scrollable A4 Sheet */}
+            <div className="p-6 bg-slate-200/50 overflow-y-auto flex-1">
+              <OfficialLetterSheet
+                letter={{
+                  noSurat: previewingTemplate.code.replace('[INDEX]', '0142'),
+                  penerima: previewingTemplate.penerima,
+                  perihal: previewingTemplate.perihal,
+                  tanggalSurat: new Date().toISOString().split('T')[0],
+                  ringkasan: previewingTemplate.ringkasan,
+                  sifat: previewingTemplate.sifat,
+                  ttdType: previewingTemplate.ttdDefault,
+                  formatType: previewingTemplate.formatType
+                }}
+                printColored={templatePreviewColored}
+                containerId="gmit-template-preview-sheet"
+              />
+            </div>
+
+            {/* Footer notes & action */}
+            <div className="flex items-center justify-between px-6 py-3 bg-blue-50/40 border-t border-blue-100 text-xs">
+              <div className="text-[11px] text-slate-600 max-w-lg">
+                💡 <strong>Panduan Pengisian:</strong> {previewingTemplate.placeholderTips}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setPreviewingTemplate(null)}
+                  className="px-4 py-2 text-xs font-semibold text-blue-700 bg-white border border-blue-200 rounded-xl hover:bg-blue-50 cursor-pointer"
+                >
+                  Tutup
+                </button>
+                <button
+                  onClick={() => handleApplyTemplate(previewingTemplate)}
+                  className="px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                >
+                  <FileEdit className="h-3.5 w-3.5" /> Gunakan Template Ini
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* MODAL 3: DELETE CONFIRMATION */}
       {letterToDelete && (
-        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
-          <div className="bg-white rounded-2xl w-full max-w-md border border-slate-200 overflow-hidden shadow-2xl my-8 animate-fade-in">
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
+          <div className="bg-white rounded-2xl w-full max-w-md border border-blue-100 overflow-hidden shadow-2xl my-8 animate-fade-in">
             <div className="flex items-center justify-between px-6 py-4 bg-rose-50 border-b border-rose-100">
               <div className="flex items-center gap-2 text-rose-700">
                 <Trash2 className="h-5 w-5" />
@@ -1953,12 +2251,146 @@ export default function SuratKeluarList({
         </div>
       )}
 
+      {/* MODAL 4: PEMERIKSAAN KEMBALI KEPALA UPP */}
+      {inspectingLetter && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
+          <div className="bg-white rounded-2xl w-full max-w-lg border border-blue-100 overflow-hidden shadow-2xl my-8 animate-fade-in">
+            <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-[#0A234B] via-[#123A78] to-[#174EA6] text-white">
+              <div className="flex items-center gap-2.5">
+                <div className="p-1.5 bg-white/15 rounded-lg">
+                  <ShieldCheck className="h-4.5 w-4.5 text-sky-200" />
+                </div>
+                <div>
+                  <h3 className="font-heading font-bold text-sm">Pemeriksaan Kembali Surat Keluar</h3>
+                  <p className="text-[11px] text-blue-200">Kepala UPP Umum dan Kerumahtanggaan</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspectingLetter(null)}
+                className="p-1.5 text-blue-100 hover:text-white hover:bg-white/15 rounded-lg cursor-pointer"
+              >
+                <X className="h-4.5 w-4.5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div className="bg-blue-50/60 border border-blue-100 rounded-xl p-3.5 text-xs space-y-1.5">
+                <div className="flex justify-between gap-2">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase">Nomor Surat</span>
+                  <span className="font-mono font-bold text-blue-800">{inspectingLetter.noSurat}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Perihal</span>
+                  <span className="font-bold text-slate-800">{inspectingLetter.perihal}</span>
+                </div>
+                {inspectingLetter.adminPengetikLabel && (
+                  <div className="text-[11px] text-slate-600">
+                    Diketik oleh: <strong>{getAdminPengetikDisplayName(inspectingLetter.adminPengetikLabel)}</strong>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-700">Catatan Pemeriksaan Kepala UPP</label>
+                <textarea
+                  rows={3}
+                  placeholder="Tuliskan catatan pemeriksaan, verifikasi redaksi, atau instruksi perbaikan..."
+                  value={inspectionNote}
+                  onChange={(e) => setInspectionNote(e.target.value)}
+                  className="w-full text-xs border border-blue-100 rounded-xl p-3 bg-blue-50/30 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                />
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-blue-100">
+                <button
+                  type="button"
+                  onClick={() => handleSubmitInspection('PERLU_REVISI')}
+                  className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl cursor-pointer transition"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> Kembalikan Revisi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSubmitInspection('SELESAI_DIPERIKSA')}
+                  className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs cursor-pointer transition"
+                >
+                  <CheckCircle className="h-3.5 w-3.5" /> Selesai Diperiksa & Setujui
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 5: PENGARSIPAN SURAT SELESAI DIPERIKSA */}
+      {archivingLetter && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
+          <div className="bg-white rounded-2xl w-full max-w-md border border-blue-100 overflow-hidden shadow-2xl my-8 animate-fade-in">
+            <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-[#0A234B] via-[#123A78] to-[#174EA6] text-white">
+              <div className="flex items-center gap-2.5">
+                <div className="p-1.5 bg-white/15 rounded-lg">
+                  <Archive className="h-4.5 w-4.5 text-sky-200" />
+                </div>
+                <div>
+                  <h3 className="font-heading font-bold text-sm">Arsipkan Surat Keluar</h3>
+                  <p className="text-[11px] text-blue-200">Tahap akhir surat selesai diperiksa Kepala UPP</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setArchivingLetter(null)}
+                className="p-1.5 text-blue-100 hover:text-white hover:bg-white/15 rounded-lg cursor-pointer"
+              >
+                <X className="h-4.5 w-4.5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmArchive} className="p-6 space-y-4">
+              <div className="bg-blue-50/50 border border-blue-100 rounded-xl p-3.5 text-xs space-y-1">
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">Surat Keluar</span>
+                <p className="font-mono font-bold text-blue-800">{archivingLetter.noSurat}</p>
+                <p className="font-semibold text-slate-800">{archivingLetter.perihal}</p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-700">Nomor Arsip Resmi <span className="text-rose-500">*</span></label>
+                <input
+                  type="text"
+                  required
+                  value={archiveNoInput}
+                  onChange={(e) => setArchiveNoInput(e.target.value)}
+                  placeholder="Contoh: ARSIP/GMIT/2026/001"
+                  className="w-full text-xs font-mono border border-blue-100 rounded-xl p-2.5 bg-blue-50/30 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-blue-100">
+                <button
+                  type="button"
+                  onClick={() => setArchivingLetter(null)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                >
+                  <Archive className="h-3.5 w-3.5" /> Simpan ke Arsip
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* FLOATING PERMANENT SAVE TOAST NOTIFICATION */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-3 animate-slide-up">
-          <CheckCircle className="h-5 w-5 text-emerald-400 shrink-0" />
-          <span className="text-xs font-semibold text-slate-100">{toastMessage}</span>
-          <button onClick={() => setToastMessage(null)} className="p-1 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-white cursor-pointer ml-2">
+        <div className="fixed bottom-6 right-6 z-50 bg-[#0B2249] text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-blue-700/60 flex items-center gap-3 animate-slide-up">
+          <CheckCircle className="h-5 w-5 text-sky-400 shrink-0" />
+          <span className="text-xs font-semibold text-blue-50">{toastMessage}</span>
+          <button onClick={() => setToastMessage(null)} className="p-1 hover:bg-blue-800/60 rounded-lg text-blue-300 hover:text-white cursor-pointer ml-2">
             <X className="h-4 w-4" />
           </button>
         </div>

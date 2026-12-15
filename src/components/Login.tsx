@@ -98,212 +98,191 @@ export default function Login({ onLoginSuccess, users = STAFF_LIST }: LoginProps
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col justify-between antialiased font-sans select-none">
+    <div className="min-h-screen bg-gradient-to-br from-[#061836] via-[#0B2C63] to-[#134CA6] flex flex-col justify-between antialiased font-sans relative overflow-hidden">
+      {/* Subtle architectural blue light accents */}
+      <div className="absolute -top-32 -left-32 w-96 h-96 bg-sky-400/15 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute bottom-0 right-0 w-[30rem] h-[30rem] bg-blue-400/15 rounded-full blur-3xl pointer-events-none" />
+
       {/* Top bar branding */}
-      <header className="px-4 sm:px-6 py-3 bg-white border-b border-slate-200 shadow-2xs sticky top-0 z-20">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <GmitLogo className="h-7 w-7" />
+      <header className="px-4 sm:px-8 py-3.5 bg-[#071B3B]/75 backdrop-blur-md border-b border-white/10 sticky top-0 z-20">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="h-8 w-8 rounded-full bg-white p-0.5 shadow-sm flex items-center justify-center shrink-0">
+              <GmitLogo className="h-full w-full" />
+            </div>
             <div className="flex flex-col">
-              <span className="text-xs sm:text-sm font-extrabold tracking-tight text-slate-900 leading-none">
+              <span className="text-xs sm:text-sm font-extrabold tracking-tight text-white leading-none">
                 E-Surat Sinode GMIT
               </span>
-              <span className="text-[9px] text-slate-500 hidden sm:inline-block">
+              <span className="text-[10px] text-sky-200/80 hidden sm:inline-block mt-0.5">
                 Gereja Masehi Injili di Timor
               </span>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 px-2 py-1 bg-indigo-50 border border-indigo-100 rounded-full text-[10px] font-bold text-indigo-700">
-            <ShieldCheck className="h-3 w-3" />
-            <span>Sistem Resmi</span>
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-sky-200">
+            <ShieldCheck className="h-3.5 w-3.5 text-sky-300" />
+            <span>Portal Tata Naskah Resmi</span>
           </div>
         </div>
       </header>
 
-      {/* Main card panel */}
-      <div className="flex-1 flex items-center justify-center p-4 sm:p-6 my-auto">
-        <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden p-5 sm:p-8 space-y-5">
+      {/* Main split showcase & login container */}
+      <div className="flex-1 flex items-center justify-center p-4 sm:p-8 relative z-10">
+        <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           
-          {/* Header & Logo */}
-          <div className="text-center space-y-2">
-            <div className="flex justify-center">
-              <div className="h-16 w-16 flex items-center justify-center overflow-hidden hover:scale-105 transition-transform duration-300">
-                <GmitLogo className="h-full w-full object-contain" />
+          {/* Left Institutional Showcase (Desktop) */}
+          <div className="hidden lg:flex lg:col-span-6 flex-col space-y-6 text-white pr-4">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold text-sky-200 tracking-wide uppercase">
+              <span>Kantor Majelis Sinode GMIT</span>
+            </div>
+
+            <div className="space-y-3">
+              <h1 className="text-3xl xl:text-4xl font-extrabold tracking-tight leading-tight text-white [text-wrap:balance]">
+                Sistem Administrasi Persuratan &amp; Disposisi Elektronik
+              </h1>
+              <p className="text-sm text-blue-100/85 leading-relaxed max-w-lg">
+                Kelola pencatatan surat masuk, penerbitan surat dinas resmi, pelacakan disposisi pimpinan, serta pengarsipan digital secara cepat, rapi, dan terpadu.
+              </p>
+            </div>
+
+            <div className="space-y-3 pt-2">
+              <div className="flex items-start gap-3.5 p-3.5 rounded-2xl bg-white/8 border border-white/12 backdrop-blur-xs">
+                <div className="p-2 rounded-xl bg-blue-500/25 text-sky-200 shrink-0">
+                  <ShieldCheck className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-bold text-white">Katalog Template Resmi MS GMIT</h3>
+                  <p className="text-[11px] text-blue-100/75 mt-0.5 leading-relaxed">
+                    Penyusunan surat keluar berstandar tata naskah resmi dengan pratinjau cetak siap pakai.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3.5 p-3.5 rounded-2xl bg-white/8 border border-white/12 backdrop-blur-xs">
+                <div className="p-2 rounded-xl bg-sky-500/25 text-sky-200 shrink-0">
+                  <Key className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-bold text-white">Disposisi &amp; Notifikasi Terkendali</h3>
+                  <p className="text-[11px] text-blue-100/75 mt-0.5 leading-relaxed">
+                    Delegasi tugas pimpinan dan pemantauan tindak lanjut staf dengan pengingat otomatis.
+                  </p>
+                </div>
               </div>
             </div>
-            <h1 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight leading-snug">
-              Login E-Surat Sinode GMIT
-            </h1>
-            <p className="text-[11px] text-slate-500 leading-tight max-w-xs mx-auto">
-              Sistem Tata Kelola Surat, Disposisi, dan Arsip Digital Kantor Sinode GMIT
-            </p>
           </div>
 
-          {/* Error Banner */}
-          {error && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-start gap-2.5 text-xs text-red-800 animate-fadeIn">
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-red-600" />
-              <div className="flex-1 leading-tight font-medium">{error}</div>
-            </div>
-          )}
+          {/* Right Login Card */}
+          <div className="lg:col-span-6 w-full max-w-md mx-auto">
+            <div className="bg-white border border-blue-100/60 rounded-3xl shadow-2xl shadow-blue-950/50 overflow-hidden">
+              <div className="h-1.5 bg-gradient-to-r from-blue-700 via-blue-500 to-sky-400" />
+              <div className="p-6 sm:p-8 space-y-6">
+                
+                {/* Header & Logo */}
+                <div className="text-center space-y-2.5">
+                  <div className="flex justify-center">
+                    <div className="h-16 w-16 rounded-2xl bg-blue-50 border border-blue-100 p-2 flex items-center justify-center shadow-xs">
+                      <GmitLogo className="h-full w-full object-contain" />
+                    </div>
+                  </div>
+                  <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
+                    Masuk ke E-Surat GMIT
+                  </h2>
+                  <p className="text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">
+                    Masukkan username atau NIP dan kata sandi akun pegawai Anda.
+                  </p>
+                </div>
 
-          {/* Manual Login Form */}
-          <form onSubmit={handleLoginSubmit} className="space-y-4">
-            {/* Username / NIP Input */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 block">
-                Username / NIP / Nama
-              </label>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={username}
-                  onChange={(e) => {
-                    setUsername(e.target.value);
-                    setError('');
-                  }}
-                  placeholder="Masukkan username atau NIP Anda"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  autoComplete="username"
-                  inputMode="text"
-                  className="w-full text-base sm:text-xs border border-slate-300 rounded-xl pl-10 pr-4 py-3 bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all font-medium text-slate-900 placeholder:text-slate-400"
-                  required
-                />
-                <UserIcon className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
-              </div>
-            </div>
+                {/* Error Banner */}
+                {error && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2.5 text-xs text-rose-800 animate-fade-in">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600" />
+                    <div className="flex-1 leading-tight font-medium">{error}</div>
+                  </div>
+                )}
 
-            {/* Password Input */}
-            <div className="space-y-1.5">
-              <div className="flex justify-between items-center">
-                <label className="text-xs font-bold text-slate-700 block">Password</label>
-              </div>
-              <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    setError('');
-                  }}
-                  placeholder="Masukkan password Anda"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  autoComplete="current-password"
-                  className="w-full text-base sm:text-xs border border-slate-300 rounded-xl pl-10 pr-12 py-3 bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all font-medium text-slate-900 placeholder:text-slate-400"
-                  required
-                />
-                <Key className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-1 top-1 bottom-1 px-3 text-slate-400 hover:text-slate-600 flex items-center justify-center cursor-pointer focus:outline-none"
-                  title={showPassword ? 'Sembunyikan Password' : 'Tampilkan Password'}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
+                {/* Manual Login Form */}
+                <form onSubmit={handleLoginSubmit} className="space-y-4">
+                  {/* Username / NIP Input */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 block">
+                      Username / NIP / Nama
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        value={username}
+                        onChange={(e) => {
+                          setUsername(e.target.value);
+                          setError('');
+                        }}
+                        placeholder="Masukkan username atau NIP Anda"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        autoComplete="username"
+                        inputMode="text"
+                        className="w-full text-base sm:text-xs border border-slate-300 rounded-xl pl-10 pr-4 py-3 bg-blue-50/30 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all font-medium text-slate-900 placeholder:text-slate-400"
+                        required
+                      />
+                      <UserIcon className="absolute left-3.5 top-3.5 h-4 w-4 text-blue-500" />
+                    </div>
+                  </div>
 
-            {/* Submit Button */}
-            <button
-              type="submit"
-              disabled={isLoading}
-              className={`w-full py-3 rounded-xl text-xs sm:text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] shadow-md hover:shadow-indigo-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer min-h-[44px] ${
-                isLoading ? 'opacity-85 cursor-not-allowed' : ''
-              }`}
-            >
-              {isLoading ? (
-                <>
-                  <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                  </svg>
-                  <span>Memverifikasi Kredensial...</span>
-                </>
-              ) : (
-                <span>Masuk Ke Aplikasi</span>
-              )}
-            </button>
-          </form>
+                  {/* Password Input */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 block">Password</label>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => {
+                          setPassword(e.target.value);
+                          setError('');
+                        }}
+                        placeholder="Masukkan password Anda"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        autoComplete="current-password"
+                        className="w-full text-base sm:text-xs border border-slate-300 rounded-xl pl-10 pr-12 py-3 bg-blue-50/30 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition-all font-medium text-slate-900 placeholder:text-slate-400"
+                        required
+                      />
+                      <Key className="absolute left-3.5 top-3.5 h-4 w-4 text-blue-500" />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-1 top-1 bottom-1 px-3 text-slate-400 hover:text-blue-600 flex items-center justify-center cursor-pointer focus:outline-none"
+                        title={showPassword ? 'Sembunyikan Password' : 'Tampilkan Password'}
+                      >
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
 
-          {/* Quick Account Selector / Petunjuk Akun Login Publik */}
-          <div className="pt-4 border-t border-slate-100 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">
-                Akun Terdaftar ({users.length}):
-              </span>
-              <span className="text-[10px] text-indigo-600 font-semibold bg-indigo-50 px-2 py-0.5 rounded-full">
-                {activeUsers.length} Aktif
-              </span>
-            </div>
-
-            <div className="space-y-2 max-h-56 overflow-y-auto pr-1 text-left">
-              {users.map((u) => {
-                const userStatus = u.status || 'AKTIF';
-                const roleBadgeClass = 
-                  u.role === 'ADMIN' ? 'bg-purple-100 text-purple-800 border-purple-200' :
-                  u.role === 'PIMPINAN' ? 'bg-amber-100 text-amber-800 border-amber-200' :
-                  'bg-indigo-100 text-indigo-800 border-indigo-200';
-
-                const statusBadgeClass =
-                  userStatus === 'AKTIF'
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : 'bg-rose-50 text-rose-700 border-rose-200';
-
-                return (
+                  {/* Submit Button */}
                   <button
-                    key={u.id}
-                    type="button"
-                    onClick={() => {
-                      setUsername(u.username || u.name);
-                      setPassword(u.password || 'password123');
-                      if (userStatus === 'NON_AKTIF') {
-                        setError(`Akun "${u.name}" berstatus NON-AKTIF. Silakan hubungi Administrator untuk mengaktifkannya.`);
-                      } else {
-                        setError('');
-                      }
-                    }}
-                    className={`w-full text-left p-2.5 rounded-xl border transition group cursor-pointer flex items-center justify-between gap-2 ${
-                      userStatus === 'AKTIF'
-                        ? 'border-slate-200 bg-slate-50/70 hover:bg-indigo-50/50 hover:border-indigo-300'
-                        : 'border-rose-100 bg-rose-50/30 hover:bg-rose-50/70 hover:border-rose-300 opacity-80'
+                    type="submit"
+                    disabled={isLoading}
+                    className={`w-full py-3 rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-blue-700 to-blue-600 hover:from-blue-800 hover:to-blue-700 active:scale-[0.99] shadow-lg shadow-blue-600/25 transition-all flex items-center justify-center gap-2 cursor-pointer min-h-[44px] ${
+                      isLoading ? 'opacity-85 cursor-not-allowed' : ''
                     }`}
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
-                        <span className="text-xs font-bold text-slate-800 truncate group-hover:text-indigo-700 transition">
-                          {u.name}
-                        </span>
-                        <span className={`text-[9px] font-extrabold px-1.5 py-0.2 rounded border ${roleBadgeClass}`}>
-                          {u.role}
-                        </span>
-                        <span className={`text-[9px] font-extrabold px-1.5 py-0.2 rounded border ${statusBadgeClass}`}>
-                          {userStatus}
-                        </span>
-                      </div>
-                      <div className="text-[10px] text-slate-500 font-medium truncate">
-                        {u.title}
-                      </div>
-                      <div className="text-[10px] font-mono text-slate-600 mt-1 flex items-center gap-2 flex-wrap">
-                        <span>User: <strong className="text-slate-900">{u.username || '-'}</strong></span>
-                        <span>•</span>
-                        <span>Pass: <strong className="text-slate-900">{u.password || 'password123'}</strong></span>
-                      </div>
-                    </div>
-                    <span className={`text-[10px] font-bold px-2 py-1 rounded-lg transition shrink-0 ${
-                      userStatus === 'AKTIF'
-                        ? 'text-indigo-600 bg-white border border-indigo-200 group-hover:bg-indigo-600 group-hover:text-white'
-                        : 'text-rose-600 bg-white border border-rose-200 group-hover:bg-rose-600 group-hover:text-white'
-                    }`}>
-                      {userStatus === 'AKTIF' ? 'Gunakan' : 'Pilih'}
-                    </span>
+                    {isLoading ? (
+                      <>
+                        <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                        </svg>
+                        <span>Memverifikasi Kredensial...</span>
+                      </>
+                    ) : (
+                      <span>Masuk Ke Aplikasi</span>
+                    )}
                   </button>
-                );
-              })}
+                </form>
+
+              </div>
             </div>
           </div>
 
@@ -311,7 +290,7 @@ export default function Login({ onLoginSuccess, users = STAFF_LIST }: LoginProps
       </div>
 
       {/* Footer copyright */}
-      <footer className="py-4 text-center text-[10px] text-slate-500 border-t border-slate-200/80 bg-white px-4">
+      <footer className="py-4 text-center text-[11px] text-blue-100/75 border-t border-white/10 bg-[#071B3B]/60 backdrop-blur-xs px-4 relative z-10">
         <p>© 2026 Kantor Sinode GMIT (Gereja Masehi Injili di Timor). Seluruh Hak Cipta Dilindungi.</p>
       </footer>
     </div>

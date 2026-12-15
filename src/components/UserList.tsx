@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { User, UserRole, MenuPermission } from '../types';
+import { User, UserRole, WorkflowActorRole, MenuPermission } from '../types';
 import { 
   Plus, 
   Search, 
@@ -34,6 +34,20 @@ interface UserListProps {
   onUpdateMenuPermissions?: (permissions: MenuPermission[]) => void;
 }
 
+const WORKFLOW_ROLE_LABELS: Record<WorkflowActorRole, string> = {
+  ARSIPARIS: 'Arsiparis Kantor Sinode',
+  KETUA: 'Ketua Sinode GMIT',
+  WAKIL_KETUA: 'Wakil Ketua Sinode GMIT',
+  SEKRETARIS: 'Sekretaris Sinode GMIT',
+  WAKIL_SEKRETARIS: 'Wakil Sekretaris Sinode GMIT',
+  BENDAHARA: 'Bendahara Sinode GMIT',
+  KEPALA_UPP: 'Kepala UPP Umum dan Kerumahtanggaan',
+  ADMIN_1: 'Admin 1 (Pengetikan Surat Keluar)',
+  ADMIN_2: 'Admin 2 (Pengetikan Surat Keluar)',
+  ADMIN_3: 'Admin 3 (Pengetikan Surat Keluar)',
+  UMUM: 'Administrator / Umum'
+};
+
 export default function UserList({ 
   users, 
   currentUser, 
@@ -57,6 +71,7 @@ export default function UserList({
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
+  const [confirmResetPermissions, setConfirmResetPermissions] = useState(false);
 
   // Form States
   const [formNip, setFormNip] = useState('');
@@ -65,6 +80,7 @@ export default function UserList({
   const [formPassword, setFormPassword] = useState('');
   const [formTitle, setFormTitle] = useState('');
   const [formRole, setFormRole] = useState<UserRole>('STAF');
+  const [formWorkflowRole, setFormWorkflowRole] = useState<WorkflowActorRole>('UMUM');
   const [formStatus, setFormStatus] = useState<'AKTIF' | 'NON_AKTIF'>('AKTIF');
   const [formError, setFormError] = useState('');
 
@@ -112,6 +128,7 @@ export default function UserList({
     setFormPassword('password123');
     setFormTitle('');
     setFormRole('STAF');
+    setFormWorkflowRole('UMUM');
     setFormStatus('AKTIF');
     setFormError('');
     setIsAddModalOpen(true);
@@ -126,6 +143,7 @@ export default function UserList({
     setFormPassword(user.password || 'password123');
     setFormTitle(user.title);
     setFormRole(user.role);
+    setFormWorkflowRole(user.workflowRole || 'UMUM');
     setFormStatus(user.status || 'AKTIF');
     setFormError('');
     setIsEditModalOpen(true);
@@ -166,6 +184,7 @@ export default function UserList({
       name: formName.trim(),
       username: cleanUsername,
       role: formRole,
+      workflowRole: formWorkflowRole,
       title: formTitle.trim(),
       nip: formNip.trim() || undefined,
       password: formPassword.trim(),
@@ -221,6 +240,7 @@ export default function UserList({
       name: formName.trim(),
       username: cleanUsername,
       role: formRole,
+      workflowRole: formWorkflowRole,
       title: formTitle.trim(),
       nip: formNip.trim(),
       password: formPassword.trim(),
@@ -279,7 +299,8 @@ export default function UserList({
     if (menuId === 'users' && role === 'ADMIN' && currentUser.role === 'ADMIN') {
       const perm = menuPermissions.find(p => p.menuId === 'users');
       if (perm && perm.roles.includes('ADMIN')) {
-        alert('Keamanan Terjaga: Anda tidak diperbolehkan mencabut akses Admin dari menu "Data User / Pegawai" agar tidak terkunci keluar dari pengaturan ini.');
+        setNoticeMessage('Keamanan Terjaga: Anda tidak diperbolehkan mencabut akses Admin dari menu "Data User / Pegawai" agar tidak terkunci keluar dari pengaturan ini.');
+        setTimeout(() => setNoticeMessage(null), 5000);
         return;
       }
     }
@@ -300,16 +321,17 @@ export default function UserList({
 
   const handleResetPermissions = () => {
     if (!onUpdateMenuPermissions) return;
-    if (confirm('Apakah Anda yakin ingin mereset seluruh hak akses menu ke pengaturan bawaan sistem?')) {
-      const defaults: MenuPermission[] = [
-        { menuId: 'dashboard', label: 'Dashboard Utama', description: 'Akses ke rangkuman statistik surat, jalan pintas disposisi, dan grafik visualisasi volume surat.', roles: ['ADMIN', 'PIMPINAN', 'STAF'] },
-        { menuId: 'surat-masuk', label: 'Surat Masuk', description: 'Melihat daftar surat masuk, mengunggah berkas surat, mencetak lembar disposisi, dan memberikan instruksi disposisi.', roles: ['ADMIN', 'PIMPINAN', 'STAF'] },
-        { menuId: 'surat-keluar', label: 'Surat Keluar', description: 'Membuat konsep surat keluar (draft), mendaftarkan nomor surat keluar resmi, dan melacak status pengiriman surat.', roles: ['ADMIN', 'PIMPINAN', 'STAF'] },
-        { menuId: 'disposisi', label: 'Kotak & Oversight Disposisi', description: 'Memantau dan menindaklanjuti instruksi disposisi dari pimpinan (untuk staf) atau mengawasi seluruh progres (untuk pimpinan/admin).', roles: ['ADMIN', 'PIMPINAN', 'STAF'] },
-        { menuId: 'users', label: 'Data User / Pegawai', description: 'Mengelola biodata pegawai, NIP, peran (role), kata sandi akun, status aktif, dan konfigurasi hak akses menu ini.', roles: ['ADMIN', 'PIMPINAN'] }
-      ];
-      onUpdateMenuPermissions(defaults);
-    }
+    const defaults: MenuPermission[] = [
+      { menuId: 'dashboard', label: 'Dashboard Utama', description: 'Akses ke rangkuman statistik surat, jalan pintas disposisi, dan grafik visualisasi volume surat.', roles: ['ADMIN', 'PIMPINAN', 'STAF'] },
+      { menuId: 'surat-masuk', label: 'Surat Masuk', description: 'Melihat daftar surat masuk, mengunggah berkas surat, mencetak lembar disposisi, dan memberikan instruksi disposisi.', roles: ['ADMIN', 'PIMPINAN', 'STAF'] },
+      { menuId: 'surat-keluar', label: 'Surat Keluar', description: 'Membuat konsep surat keluar (draft), mendaftarkan nomor surat keluar resmi, dan melacak status pengiriman surat.', roles: ['ADMIN', 'PIMPINAN', 'STAF'] },
+      { menuId: 'disposisi', label: 'Kotak & Oversight Disposisi', description: 'Memantau dan menindaklanjuti instruksi disposisi dari pimpinan (untuk staf) atau mengawasi seluruh progres (untuk pimpinan/admin).', roles: ['ADMIN', 'PIMPINAN', 'STAF'] },
+      { menuId: 'users', label: 'Data User / Pegawai', description: 'Mengelola biodata pegawai, NIP, peran (role), kata sandi akun, status aktif, dan konfigurasi hak akses menu ini.', roles: ['ADMIN', 'PIMPINAN'] }
+    ];
+    onUpdateMenuPermissions(defaults);
+    setConfirmResetPermissions(false);
+    setNoticeMessage('Seluruh hak akses menu berhasil direset ke pengaturan bawaan sistem.');
+    setTimeout(() => setNoticeMessage(null), 4000);
   };
 
   return (
@@ -317,15 +339,15 @@ export default function UserList({
       
       {/* NOTICE BANNER */}
       {noticeMessage && (
-        <div className="bg-indigo-50 border border-indigo-200 text-indigo-900 px-4 py-3 rounded-xl flex items-center justify-between text-xs font-bold animate-fade-in shadow-xs">
+        <div className="bg-blue-50 border border-blue-200 text-blue-900 px-4 py-3 rounded-xl flex items-center justify-between text-xs font-bold animate-fade-in shadow-xs">
           <div className="flex items-center gap-2">
-            <CheckCircle className="h-4 w-4 text-indigo-600 shrink-0" />
+            <CheckCircle className="h-4 w-4 text-blue-600 shrink-0" />
             <span>{noticeMessage}</span>
           </div>
           <button 
             type="button" 
             onClick={() => setNoticeMessage(null)} 
-            className="text-slate-400 hover:text-slate-600 cursor-pointer"
+            className="text-blue-400 hover:text-blue-700 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -333,7 +355,7 @@ export default function UserList({
       )}
 
       {/* HEADER SECTION */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 border border-slate-200 rounded-2xl shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 border border-blue-100 rounded-2xl shadow-xs">
         <div>
           <h1 className="font-heading font-extrabold text-slate-900 text-xl tracking-tight">Manajemen Data User & Hak Akses</h1>
           <p className="text-xs text-slate-500 mt-1">
@@ -343,7 +365,7 @@ export default function UserList({
         {activeSubTab === 'users' && (
           <button
             onClick={openAddModal}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-xs hover:shadow-md cursor-pointer self-start sm:self-auto"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-xs hover:shadow-md cursor-pointer self-start sm:self-auto"
           >
             <UserPlus className="h-4 w-4" />
             <span>Tambah Pengguna</span>
@@ -352,13 +374,13 @@ export default function UserList({
       </div>
 
       {/* SUB-TAB NAVIGATION */}
-      <div className="flex border-b border-slate-200">
+      <div className="flex border-b border-blue-100">
         <button
           onClick={() => setActiveSubTab('users')}
           className={`flex items-center gap-2 px-5 py-3 border-b-2 font-heading text-xs font-bold transition cursor-pointer ${
             activeSubTab === 'users'
-              ? 'border-indigo-600 text-indigo-600 font-bold'
-              : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'
+              ? 'border-blue-600 text-blue-600 font-bold'
+              : 'border-transparent text-slate-500 hover:text-blue-800 hover:border-blue-200'
           }`}
         >
           <UserCheck className="h-4 w-4" />
@@ -368,8 +390,8 @@ export default function UserList({
           onClick={() => setActiveSubTab('permissions')}
           className={`flex items-center gap-2 px-5 py-3 border-b-2 font-heading text-xs font-bold transition cursor-pointer ${
             activeSubTab === 'permissions'
-              ? 'border-indigo-600 text-indigo-600 font-bold'
-              : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'
+              ? 'border-blue-600 text-blue-600 font-bold'
+              : 'border-transparent text-slate-500 hover:text-blue-800 hover:border-blue-200'
           }`}
         >
           <ShieldCheck className="h-4 w-4" />
@@ -380,26 +402,26 @@ export default function UserList({
       {activeSubTab === 'users' && (
         <>
           {/* FILTER & SEARCH PANEL */}
-          <div className="bg-white p-5 border border-slate-200 rounded-2xl shadow-xs grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="bg-white p-5 border border-blue-100 rounded-2xl shadow-xs grid grid-cols-1 md:grid-cols-4 gap-4">
         {/* Search */}
         <div className="relative md:col-span-2">
-          <Search className="absolute left-3 top-2.5 h-4.5 w-4.5 text-slate-400 pointer-events-none" />
+          <Search className="absolute left-3 top-2.5 h-4.5 w-4.5 text-blue-400 pointer-events-none" />
           <input
             type="text"
             placeholder="Cari berdasarkan Nama, NIP atau Jabatan..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 pl-10 pr-4 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+            className="w-full bg-blue-50/40 border border-blue-100 rounded-xl py-2 pl-10 pr-4 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
           />
         </div>
 
         {/* Role Filter */}
         <div className="relative">
-          <Filter className="absolute left-3 top-2.5 h-4.5 w-4.5 text-slate-400 pointer-events-none" />
+          <Filter className="absolute left-3 top-2.5 h-4.5 w-4.5 text-blue-400 pointer-events-none" />
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 pl-10 pr-8 text-xs text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 appearance-none cursor-pointer"
+            className="w-full bg-blue-50/40 border border-blue-100 rounded-xl py-2 pl-10 pr-8 text-xs text-slate-700 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 appearance-none cursor-pointer font-medium"
           >
             <option value="ALL">Semua Peran / Role</option>
             <option value="ADMIN">Admin / Sekretaris</option>
@@ -410,11 +432,11 @@ export default function UserList({
 
         {/* Status Filter */}
         <div className="relative">
-          <Filter className="absolute left-3 top-2.5 h-4.5 w-4.5 text-slate-400 pointer-events-none" />
+          <Filter className="absolute left-3 top-2.5 h-4.5 w-4.5 text-blue-400 pointer-events-none" />
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 pl-10 pr-8 text-xs text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 appearance-none cursor-pointer"
+            className="w-full bg-blue-50/40 border border-blue-100 rounded-xl py-2 pl-10 pr-8 text-xs text-slate-700 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 appearance-none cursor-pointer font-medium"
           >
             <option value="ALL">Semua Status</option>
             <option value="AKTIF">Status Aktif</option>
@@ -424,11 +446,11 @@ export default function UserList({
       </div>
 
       {/* DATA USER TABLE CONTAINER */}
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+      <div className="bg-white border border-blue-100 rounded-2xl shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-400 uppercase text-[10px] tracking-wider font-bold">
+              <tr className="bg-blue-50/70 border-b border-blue-100 text-blue-900 uppercase text-[10px] tracking-wider font-bold">
                 <th className="py-3 px-4 w-12 text-center">No.</th>
                 <th className="py-3 px-4">NIP</th>
                 <th className="py-3 px-4">Username</th>
@@ -440,7 +462,7 @@ export default function UserList({
                 <th className="py-3 px-4 text-center">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
+            <tbody className="divide-y divide-blue-50 text-xs text-slate-700">
               {filteredUsers.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="py-10 text-center text-slate-400 font-semibold">
@@ -455,30 +477,30 @@ export default function UserList({
                   const currentStatus = user.status || 'AKTIF';
 
                   return (
-                    <tr key={user.id} className="hover:bg-slate-50/50 transition duration-150">
+                    <tr key={user.id} className="hover:bg-blue-50/40 transition duration-150">
                       {/* 1. No */}
-                      <td className="py-3.5 px-4 text-center font-semibold text-slate-400">
+                      <td className="py-3.5 px-4 text-center font-semibold text-blue-400 tabular-nums">
                         {idx + 1}
                       </td>
 
                       {/* 2. NIP */}
-                      <td className="py-3.5 px-4 font-mono text-slate-600">
+                      <td className="py-3.5 px-4 font-mono text-slate-600 tabular-nums">
                         <div className="flex items-center gap-1.5">
                           <span>{user.nip || '-'}</span>
                           {user.nip && (
                             <button
                               onClick={() => handleCopyNip(user.id, user.nip!)}
-                              className="p-1 text-slate-400 hover:text-indigo-600 rounded-md hover:bg-slate-100 transition cursor-pointer"
+                              className="p-1 text-slate-400 hover:text-blue-600 rounded-md hover:bg-blue-50 transition cursor-pointer"
                               title="Salin NIP"
                             >
-                              {isCopied ? <Check className="h-3.5 w-3.5 text-green-600" /> : <Copy className="h-3.5 w-3.5" />}
+                              {isCopied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
                             </button>
                           )}
                         </div>
                       </td>
 
                       {/* 3. Username */}
-                      <td className="py-3.5 px-4 font-semibold text-indigo-600 font-mono">
+                      <td className="py-3.5 px-4 font-semibold text-blue-700 font-mono">
                         {user.username ? `${user.username}` : '-'}
                       </td>
 
@@ -487,7 +509,7 @@ export default function UserList({
                         <div className="flex items-center gap-2">
                           <span>{user.name}</span>
                           {isCurrentUser && (
-                            <span className="text-[9px] bg-indigo-100 text-indigo-700 font-bold px-1.5 py-0.5 rounded-full">
+                            <span className="text-[9px] bg-blue-100 text-blue-700 border border-blue-200 font-bold px-1.5 py-0.5 rounded-md">
                               Anda
                             </span>
                           )}
@@ -515,17 +537,22 @@ export default function UserList({
 
                       {/* 5. Jabatan */}
                       <td className="py-3.5 px-4 text-slate-600">
-                        {user.title}
+                        <div>{user.title}</div>
+                        {user.workflowRole && user.workflowRole !== 'UMUM' && (
+                          <span className="inline-block mt-1 text-[9px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded">
+                            Alur: {WORKFLOW_ROLE_LABELS[user.workflowRole]}
+                          </span>
+                        )}
                       </td>
 
                       {/* 6. Role */}
                       <td className="py-3.5 px-4">
-                        <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-md border ${
                           user.role === 'PIMPINAN'
-                            ? 'bg-purple-100 text-purple-700'
+                            ? 'bg-sky-50 text-sky-800 border-sky-200'
                             : user.role === 'ADMIN'
-                            ? 'bg-indigo-100 text-indigo-700'
-                            : 'bg-emerald-100 text-emerald-700'
+                            ? 'bg-blue-50 text-blue-700 border-blue-200'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                         }`}>
                           {user.role === 'PIMPINAN' ? (
                             <Shield className="h-3 w-3 shrink-0" />
@@ -565,7 +592,7 @@ export default function UserList({
                         <div className="flex items-center justify-center gap-1.5">
                           <button
                             onClick={() => openEditModal(user)}
-                            className="p-1.5 bg-slate-50 text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 rounded-lg border border-slate-200 hover:border-indigo-100 transition cursor-pointer"
+                            className="p-1.5 bg-white text-slate-600 hover:bg-blue-50 hover:text-blue-600 rounded-lg border border-slate-200 hover:border-blue-200 transition cursor-pointer"
                             title="Edit Data Pengguna"
                           >
                             <Edit2 className="h-3.5 w-3.5" />
@@ -575,7 +602,7 @@ export default function UserList({
                             className={`p-1.5 rounded-lg border transition cursor-pointer ${
                               isCurrentUser 
                                 ? 'bg-slate-50 text-slate-300 border-slate-100 cursor-not-allowed'
-                                : 'bg-slate-50 text-slate-600 hover:bg-red-50 hover:text-red-600 border-slate-200 hover:border-red-100'
+                                : 'bg-white text-slate-600 hover:bg-red-50 hover:text-red-600 border-slate-200 hover:border-red-100'
                             }`}
                             disabled={isCurrentUser}
                             title={isCurrentUser ? "Anda sedang menggunakan akun ini" : "Hapus Pengguna"}
@@ -591,9 +618,9 @@ export default function UserList({
             </tbody>
           </table>
         </div>
-        <div className="bg-slate-50 border-t border-slate-100 p-4 flex items-center justify-between text-xs text-slate-500">
+        <div className="bg-blue-50/40 border-t border-blue-100 p-4 flex items-center justify-between text-xs text-slate-500 tabular-nums">
           <div>
-            Menampilkan <strong>{filteredUsers.length}</strong> dari <strong>{users.length}</strong> pengguna terdaftar
+            Menampilkan <strong className="text-blue-900">{filteredUsers.length}</strong> dari <strong className="text-blue-900">{users.length}</strong> pengguna terdaftar
           </div>
           <div className="flex items-center gap-1.5 bg-amber-50 text-amber-800 px-2.5 py-1 rounded-lg border border-amber-100 text-[10px] font-semibold">
             <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-600" />
@@ -608,16 +635,16 @@ export default function UserList({
       {activeSubTab === 'permissions' && (
         <div className="space-y-6 animate-fade-in">
           {/* Info Banner */}
-          <div className="bg-white border border-slate-200 p-6 rounded-2xl shadow-xs space-y-3">
-            <div className="flex items-center gap-2.5 text-indigo-700">
+          <div className="bg-white border border-blue-100 p-6 rounded-2xl shadow-xs space-y-3">
+            <div className="flex items-center gap-2.5 text-blue-700">
               <Settings className="h-5 w-5" />
               <h3 className="font-heading font-extrabold text-sm text-slate-900">Konfigurasi Hak Akses Menu Navigasi</h3>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
               Atur hak akses tiap peranan (Role) terhadap menu navigasi di sidebar utama. Modifikasi di bawah ini akan langsung mengubah visibilitas menu tersebut bagi pengguna yang bersangkutan secara real-time.
             </p>
-            <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 p-3 rounded-xl text-[11px] text-slate-500">
-              <Lock className="h-4 w-4 text-indigo-500 shrink-0" />
+            <div className="flex items-center gap-2 bg-blue-50/50 border border-blue-100 p-3 rounded-xl text-[11px] text-slate-600">
+              <Lock className="h-4 w-4 text-blue-600 shrink-0" />
               <span>Sistem keamanan menolak akses menu yang telah dinonaktifkan dari daftar peranan di bawah ini.</span>
             </div>
           </div>
@@ -626,23 +653,23 @@ export default function UserList({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {menuPermissions.map((menu) => {
               return (
-                <div key={menu.menuId} className="bg-white border border-slate-200 rounded-2xl shadow-xs p-5 space-y-4 hover:border-indigo-150 transition-all duration-150 flex flex-col justify-between">
+                <div key={menu.menuId} className="bg-white border border-blue-100 rounded-2xl shadow-xs p-5 space-y-4 hover:border-blue-300 transition-all duration-150 flex flex-col justify-between">
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-4">
                       <div>
                         <h4 className="font-heading font-extrabold text-slate-800 text-sm">{menu.label}</h4>
-                        <span className="font-mono text-[9px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-md mt-1.5 inline-block uppercase font-bold tracking-wider">
+                        <span className="font-mono text-[9px] bg-blue-50 text-blue-700 border border-blue-100 px-2 py-0.5 rounded-md mt-1.5 inline-block uppercase font-bold tracking-wider">
                           KODE MENU: {menu.menuId}
                         </span>
                       </div>
-                      <span className="p-2 bg-indigo-50 text-indigo-600 rounded-xl">
+                      <span className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl">
                         <Layers className="h-4.5 w-4.5" />
                       </span>
                     </div>
                     <p className="text-xs text-slate-500 leading-relaxed">{menu.description}</p>
                   </div>
 
-                  <div className="border-t border-slate-100 pt-4 space-y-2.5">
+                  <div className="border-t border-blue-50 pt-4 space-y-2.5">
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Hak Akses Peran:</span>
                     <div className="grid grid-cols-3 gap-2">
                       {/* PIMPINAN Toggle */}
@@ -651,7 +678,7 @@ export default function UserList({
                         onClick={() => handleTogglePermission(menu.menuId, 'PIMPINAN')}
                         className={`inline-flex flex-col items-center justify-center p-2.5 rounded-xl border transition-all cursor-pointer text-center text-[10px] font-bold ${
                           menu.roles.includes('PIMPINAN')
-                            ? 'bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100/50'
+                            ? 'bg-sky-50 border-sky-200 text-sky-800 hover:bg-sky-100/60'
                             : 'bg-slate-50/50 border-slate-150 text-slate-400 hover:bg-slate-100/50'
                         }`}
                       >
@@ -668,7 +695,7 @@ export default function UserList({
                         onClick={() => handleTogglePermission(menu.menuId, 'ADMIN')}
                         className={`inline-flex flex-col items-center justify-center p-2.5 rounded-xl border transition-all cursor-pointer text-center text-[10px] font-bold ${
                           menu.roles.includes('ADMIN')
-                            ? 'bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100/50'
+                            ? 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100/60'
                             : 'bg-slate-50/50 border-slate-150 text-slate-400 hover:bg-slate-100/50'
                         }`}
                       >
@@ -703,17 +730,37 @@ export default function UserList({
           </div>
 
           {/* Action bar */}
-          <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-            <span className="text-slate-500 font-medium text-center sm:text-left">
+          <div className="bg-blue-50/40 border border-blue-100 p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+            <span className="text-slate-600 font-medium text-center sm:text-left">
               * Perubahan hak akses disimpan secara instan di sistem dan LocalStorage browser.
             </span>
-            <button
-              type="button"
-              onClick={handleResetPermissions}
-              className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 rounded-xl border border-slate-200 text-xs font-bold transition shadow-xs hover:shadow-sm cursor-pointer whitespace-nowrap"
-            >
-              Reset ke Bawaan Sistem
-            </button>
+            {confirmResetPermissions ? (
+              <div className="flex items-center gap-2 bg-white border border-blue-200 px-3 py-1.5 rounded-xl">
+                <span className="text-slate-700 font-semibold">Reset hak akses ke bawaan?</span>
+                <button
+                  type="button"
+                  onClick={handleResetPermissions}
+                  className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold cursor-pointer"
+                >
+                  Ya, Reset
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmResetPermissions(false)}
+                  className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold cursor-pointer"
+                >
+                  Batal
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmResetPermissions(true)}
+                className="px-4 py-2 bg-white hover:bg-blue-50 text-blue-700 rounded-xl border border-blue-200 text-xs font-bold transition shadow-xs hover:shadow-sm cursor-pointer whitespace-nowrap"
+              >
+                Reset ke Bawaan Sistem
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -721,16 +768,18 @@ export default function UserList({
       {/* ADD USER MODAL */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-900/45 backdrop-blur-xs" onClick={() => setIsAddModalOpen(false)} />
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-2xl max-w-md w-full overflow-hidden relative z-10 animate-scale-up">
-            <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <UserPlus className="h-5 w-5 text-indigo-600" />
-                <h3 className="font-heading font-extrabold text-slate-800 text-sm">Tambah Pengguna Baru</h3>
+          <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-xs" onClick={() => setIsAddModalOpen(false)} />
+          <div className="bg-white border border-blue-100 rounded-2xl shadow-2xl max-w-md w-full overflow-hidden relative z-10 animate-scale-up">
+            <div className="p-5 border-b border-blue-800/30 flex items-center justify-between bg-gradient-to-r from-[#0A234B] via-[#123A78] to-[#174EA6] text-white">
+              <div className="flex items-center gap-2.5">
+                <div className="p-1.5 bg-white/15 rounded-lg">
+                  <UserPlus className="h-4.5 w-4.5 text-sky-200" />
+                </div>
+                <h3 className="font-heading font-extrabold text-white text-sm">Tambah Pengguna Baru</h3>
               </div>
               <button 
                 onClick={() => setIsAddModalOpen(false)}
-                className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer"
+                className="p-1.5 hover:bg-white/15 rounded-lg text-blue-100 hover:text-white cursor-pointer transition"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -752,7 +801,7 @@ export default function UserList({
                   placeholder="Contoh: 198805202012012005"
                   value={formNip}
                   onChange={(e) => setFormNip(e.target.value.replace(/\D/g, ''))} // only digits
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  className="w-full bg-blue-50/30 border border-blue-100 rounded-xl py-2 px-3 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                 />
               </div>
 
@@ -760,14 +809,14 @@ export default function UserList({
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Username <span className="text-red-500">*</span></label>
                 <div className="relative">
-                  <span className="absolute left-3 top-2 text-slate-400 text-xs font-semibold">@</span>
+                  <span className="absolute left-3 top-2 text-blue-400 text-xs font-semibold">@</span>
                   <input
                     type="text"
                     required
                     placeholder="fauzi"
                     value={formUsername}
                     onChange={(e) => setFormUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 pl-7 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-semibold"
+                    className="w-full bg-blue-50/30 border border-blue-100 rounded-xl py-2 pl-7 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 font-semibold"
                   />
                 </div>
                 <p className="text-[9px] text-slate-400 mt-0.5">Huruf kecil, angka, underscore (_), tanpa spasi.</p>
@@ -782,7 +831,7 @@ export default function UserList({
                   placeholder="Contoh: Pdt. abcde, S.Th"
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  className="w-full bg-blue-50/30 border border-blue-100 rounded-xl py-2 px-3 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                 />
               </div>
 
@@ -795,7 +844,7 @@ export default function UserList({
                   placeholder="Isikan kata sandi login"
                   value={formPassword}
                   onChange={(e) => setFormPassword(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-mono"
+                  className="w-full bg-blue-50/30 border border-blue-100 rounded-xl py-2 px-3 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 font-mono"
                 />
               </div>
 
@@ -808,7 +857,7 @@ export default function UserList({
                   placeholder="Contoh: Sekretaris Sinode GMIT"
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  className="w-full bg-blue-50/30 border border-blue-100 rounded-xl py-2 px-3 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                 />
               </div>
 
@@ -816,7 +865,7 @@ export default function UserList({
               <div className="space-y-1.5">
                 <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider flex items-center justify-between">
                   <span>Pilih Role / Peranan Sistem <span className="text-red-500">*</span></span>
-                  <span className="text-[10px] text-indigo-700 font-extrabold bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-100">
+                  <span className="text-[10px] text-blue-700 font-extrabold bg-blue-50 px-2.5 py-0.5 rounded-md border border-blue-100">
                     Role: {formRole}
                   </span>
                 </label>
@@ -826,13 +875,13 @@ export default function UserList({
                     onClick={() => setFormRole('STAF')}
                     className={`p-2.5 rounded-xl border text-left transition flex flex-col justify-between cursor-pointer ${
                       formRole === 'STAF'
-                        ? 'border-indigo-600 bg-indigo-50/80 ring-2 ring-indigo-500/20 text-indigo-950 font-bold shadow-xs'
+                        ? 'border-blue-600 bg-blue-50/80 ring-2 ring-blue-500/20 text-blue-950 font-bold shadow-xs'
                         : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-extrabold text-indigo-900">STAF</span>
-                      {formRole === 'STAF' && <Check className="h-3.5 w-3.5 text-indigo-600 shrink-0" />}
+                      <span className="text-xs font-extrabold text-blue-900">STAF</span>
+                      {formRole === 'STAF' && <Check className="h-3.5 w-3.5 text-blue-600 shrink-0" />}
                     </div>
                     <p className="text-[10px] leading-tight text-slate-500 font-normal">Pelaksana Disposisi</p>
                   </button>
@@ -842,13 +891,13 @@ export default function UserList({
                     onClick={() => setFormRole('ADMIN')}
                     className={`p-2.5 rounded-xl border text-left transition flex flex-col justify-between cursor-pointer ${
                       formRole === 'ADMIN'
-                        ? 'border-purple-600 bg-purple-50/80 ring-2 ring-purple-500/20 text-purple-950 font-bold shadow-xs'
+                        ? 'border-sky-600 bg-sky-50/80 ring-2 ring-sky-500/20 text-sky-950 font-bold shadow-xs'
                         : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-extrabold text-purple-900">ADMIN</span>
-                      {formRole === 'ADMIN' && <Check className="h-3.5 w-3.5 text-purple-600 shrink-0" />}
+                      <span className="text-xs font-extrabold text-sky-900">ADMIN</span>
+                      {formRole === 'ADMIN' && <Check className="h-3.5 w-3.5 text-sky-600 shrink-0" />}
                     </div>
                     <p className="text-[10px] leading-tight text-slate-500 font-normal">Akses Penuh Kelola</p>
                   </button>
@@ -871,13 +920,27 @@ export default function UserList({
                 </div>
               </div>
 
+              {/* Peran Alur Persuratan Sinode GMIT */}
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Peran Alur Persuratan GMIT</label>
+                <select
+                  value={formWorkflowRole}
+                  onChange={(e) => setFormWorkflowRole(e.target.value as WorkflowActorRole)}
+                  className="w-full bg-blue-50/30 border border-blue-100 rounded-xl py-2 px-3 text-xs text-slate-800 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 cursor-pointer font-semibold"
+                >
+                  {(Object.keys(WORKFLOW_ROLE_LABELS) as WorkflowActorRole[]).map((wfKey) => (
+                    <option key={wfKey} value={wfKey}>{WORKFLOW_ROLE_LABELS[wfKey]}</option>
+                  ))}
+                </select>
+              </div>
+
               {/* Status Awal */}
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Status Awal Pengguna</label>
                 <select
                   value={formStatus}
                   onChange={(e) => setFormStatus(e.target.value as 'AKTIF' | 'NON_AKTIF')}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 cursor-pointer font-semibold"
+                  className="w-full bg-blue-50/30 border border-blue-100 rounded-xl py-2 px-3 text-xs text-slate-800 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 cursor-pointer font-semibold"
                 >
                   <option value="AKTIF">Status Aktif (Bisa Login Ke Sistem)</option>
                   <option value="NON_AKTIF">Status Non-Aktif (Dihentikan Sementara)</option>
@@ -885,7 +948,7 @@ export default function UserList({
               </div>
 
               {/* Modal Actions */}
-              <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
+              <div className="flex justify-end gap-2 pt-4 border-t border-blue-100">
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
@@ -895,7 +958,7 @@ export default function UserList({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold cursor-pointer shadow-xs"
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold cursor-pointer shadow-xs"
                 >
                   Simpan Pengguna
                 </button>
@@ -908,16 +971,18 @@ export default function UserList({
       {/* EDIT USER MODAL */}
       {isEditModalOpen && selectedUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-900/45 backdrop-blur-xs" onClick={() => setIsEditModalOpen(false)} />
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-2xl max-w-md w-full overflow-hidden relative z-10 animate-scale-up">
-            <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Edit2 className="h-5 w-5 text-indigo-600" />
-                <h3 className="font-heading font-extrabold text-slate-800 text-sm">Ubah Data Pengguna</h3>
+          <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-xs" onClick={() => setIsEditModalOpen(false)} />
+          <div className="bg-white border border-blue-100 rounded-2xl shadow-2xl max-w-md w-full overflow-hidden relative z-10 animate-scale-up">
+            <div className="p-5 border-b border-blue-800/30 flex items-center justify-between bg-gradient-to-r from-[#0A234B] via-[#123A78] to-[#174EA6] text-white">
+              <div className="flex items-center gap-2.5">
+                <div className="p-1.5 bg-white/15 rounded-lg">
+                  <Edit2 className="h-4.5 w-4.5 text-sky-200" />
+                </div>
+                <h3 className="font-heading font-extrabold text-white text-sm">Ubah Data Pengguna</h3>
               </div>
               <button 
                 onClick={() => setIsEditModalOpen(false)}
-                className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer"
+                className="p-1.5 hover:bg-white/15 rounded-lg text-blue-100 hover:text-white cursor-pointer transition"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -939,7 +1004,7 @@ export default function UserList({
                   placeholder="Contoh: 198805202012012005"
                   value={formNip}
                   onChange={(e) => setFormNip(e.target.value.replace(/\D/g, ''))} // only digits
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  className="w-full bg-blue-50/30 border border-blue-100 rounded-xl py-2 px-3 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                 />
               </div>
 
@@ -947,14 +1012,14 @@ export default function UserList({
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Username <span className="text-red-500">*</span></label>
                 <div className="relative">
-                  <span className="absolute left-3 top-2 text-slate-400 text-xs font-semibold"></span>
+                  <span className="absolute left-3 top-2 text-blue-400 text-xs font-semibold"></span>
                   <input
                     type="text"
                     required
                     placeholder="fauzi"
                     value={formUsername}
                     onChange={(e) => setFormUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 pl-7 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-semibold"
+                    className="w-full bg-blue-50/30 border border-blue-100 rounded-xl py-2 pl-7 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 font-semibold"
                   />
                 </div>
                 <p className="text-[9px] text-slate-400 mt-0.5">Huruf kecil, angka, underscore (_), tanpa spasi.</p>
@@ -966,10 +1031,10 @@ export default function UserList({
                 <input
                   type="text"
                   required
-                  placeholder="Contoh: Pdt. Yusuf Nakmofa, M.Th"
+                  placeholder="Contoh: Pdt. Adam, M.Th"
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  className="w-full bg-blue-50/30 border border-blue-100 rounded-xl py-2 px-3 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                 />
               </div>
 
@@ -982,7 +1047,7 @@ export default function UserList({
                   placeholder="Isikan kata sandi login"
                   value={formPassword}
                   onChange={(e) => setFormPassword(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-mono"
+                  className="w-full bg-blue-50/30 border border-blue-100 rounded-xl py-2 px-3 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 font-mono"
                 />
               </div>
 
@@ -995,7 +1060,7 @@ export default function UserList({
                   placeholder="Contoh: Sekretaris Sinode GMIT"
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  className="w-full bg-blue-50/30 border border-blue-100 rounded-xl py-2 px-3 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                 />
               </div>
 
@@ -1003,7 +1068,7 @@ export default function UserList({
               <div className="space-y-1.5">
                 <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider flex items-center justify-between">
                   <span>Pilih Role / Peranan Sistem <span className="text-red-500">*</span></span>
-                  <span className="text-[10px] text-indigo-700 font-extrabold bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-100">
+                  <span className="text-[10px] text-blue-700 font-extrabold bg-blue-50 px-2.5 py-0.5 rounded-md border border-blue-100">
                     Role: {formRole}
                   </span>
                 </label>
@@ -1013,13 +1078,13 @@ export default function UserList({
                     onClick={() => setFormRole('STAF')}
                     className={`p-2.5 rounded-xl border text-left transition flex flex-col justify-between cursor-pointer ${
                       formRole === 'STAF'
-                        ? 'border-indigo-600 bg-indigo-50/80 ring-2 ring-indigo-500/20 text-indigo-950 font-bold shadow-xs'
+                        ? 'border-blue-600 bg-blue-50/80 ring-2 ring-blue-500/20 text-blue-950 font-bold shadow-xs'
                         : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-extrabold text-indigo-900">STAF</span>
-                      {formRole === 'STAF' && <Check className="h-3.5 w-3.5 text-indigo-600 shrink-0" />}
+                      <span className="text-xs font-extrabold text-blue-900">STAF</span>
+                      {formRole === 'STAF' && <Check className="h-3.5 w-3.5 text-blue-600 shrink-0" />}
                     </div>
                     <p className="text-[10px] leading-tight text-slate-500 font-normal">Pelaksana Disposisi</p>
                   </button>
@@ -1029,13 +1094,13 @@ export default function UserList({
                     onClick={() => setFormRole('ADMIN')}
                     className={`p-2.5 rounded-xl border text-left transition flex flex-col justify-between cursor-pointer ${
                       formRole === 'ADMIN'
-                        ? 'border-purple-600 bg-purple-50/80 ring-2 ring-purple-500/20 text-purple-950 font-bold shadow-xs'
+                        ? 'border-sky-600 bg-sky-50/80 ring-2 ring-sky-500/20 text-sky-950 font-bold shadow-xs'
                         : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-extrabold text-purple-900">ADMIN</span>
-                      {formRole === 'ADMIN' && <Check className="h-3.5 w-3.5 text-purple-600 shrink-0" />}
+                      <span className="text-xs font-extrabold text-sky-900">ADMIN</span>
+                      {formRole === 'ADMIN' && <Check className="h-3.5 w-3.5 text-sky-600 shrink-0" />}
                     </div>
                     <p className="text-[10px] leading-tight text-slate-500 font-normal">Akses Penuh Kelola</p>
                   </button>
@@ -1058,6 +1123,20 @@ export default function UserList({
                 </div>
               </div>
 
+              {/* Peran Alur Persuratan Sinode GMIT */}
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Peran Alur Persuratan GMIT</label>
+                <select
+                  value={formWorkflowRole}
+                  onChange={(e) => setFormWorkflowRole(e.target.value as WorkflowActorRole)}
+                  className="w-full bg-blue-50/30 border border-blue-100 rounded-xl py-2 px-3 text-xs text-slate-800 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 cursor-pointer font-semibold"
+                >
+                  {(Object.keys(WORKFLOW_ROLE_LABELS) as WorkflowActorRole[]).map((wfKey) => (
+                    <option key={wfKey} value={wfKey}>{WORKFLOW_ROLE_LABELS[wfKey]}</option>
+                  ))}
+                </select>
+              </div>
+
               {/* Status */}
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Status Pengguna</label>
@@ -1065,7 +1144,7 @@ export default function UserList({
                   value={formStatus}
                   disabled={selectedUser?.id === currentUser.id}
                   onChange={(e) => setFormStatus(e.target.value as 'AKTIF' | 'NON_AKTIF')}
-                  className={`w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 cursor-pointer font-semibold ${
+                  className={`w-full bg-blue-50/30 border border-blue-100 rounded-xl py-2 px-3 text-xs text-slate-800 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 cursor-pointer font-semibold ${
                     selectedUser?.id === currentUser.id ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : ''
                   }`}
                 >
@@ -1075,7 +1154,7 @@ export default function UserList({
               </div>
 
               {/* Modal Actions */}
-              <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
+              <div className="flex justify-end gap-2 pt-4 border-t border-blue-100">
                 <button
                   type="button"
                   onClick={() => setIsEditModalOpen(false)}
@@ -1085,7 +1164,7 @@ export default function UserList({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold cursor-pointer shadow-xs"
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold cursor-pointer shadow-xs"
                 >
                   Simpan Perubahan
                 </button>
@@ -1097,8 +1176,8 @@ export default function UserList({
 
       {/* MODAL KONFIRMASI HAPUS PENGGUNA */}
       {userToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-blue-100 space-y-4">
             <div className="flex items-center gap-3">
               <div className="h-10 w-10 bg-red-100 text-red-600 rounded-full flex items-center justify-center shrink-0">
                 <Trash2 className="h-5 w-5" />
@@ -1109,14 +1188,14 @@ export default function UserList({
               </div>
             </div>
 
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5 text-xs text-slate-700">
+            <div className="bg-blue-50/40 border border-blue-100 rounded-xl p-3.5 space-y-1.5 text-xs text-slate-700">
               <div className="flex justify-between">
                 <span className="text-slate-400 font-medium">Nama:</span>
                 <span className="font-bold text-slate-800">{userToDelete.name}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-400 font-medium">Username:</span>
-                <span className="font-mono font-bold text-indigo-600">@{userToDelete.username || userToDelete.id}</span>
+                <span className="font-mono font-bold text-blue-700">@{userToDelete.username || userToDelete.id}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-400 font-medium">Jabatan:</span>

@@ -1,0 +1,253 @@
+{
+  "entities": {
+    "AdminAccount": {
+      "title": "AdminAccount",
+      "description": "Administrator privilege marker document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "SuratMasuk": {
+      "title": "SuratMasuk",
+      "description": "Incoming official letter record with disposition items and Sinode GMIT workflow state.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "noAgenda": { "type": "string", "maxLength": 120 },
+        "noSurat": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "asalSurat": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "penerima": { "type": "string", "maxLength": 300 },
+        "perihal": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "tanggalSurat": { "type": "string", "maxLength": 40 },
+        "tanggalDiterima": { "type": "string", "maxLength": 40 },
+        "sifat": {
+          "type": "string",
+          "enum": ["SANGAT_RAHASIA", "RAHASIA", "PENTING", "BIASA"]
+        },
+        "ringkasan": { "type": "string", "maxLength": 20000 },
+        "fileUrl": { "type": "string", "maxLength": 900000 },
+        "fileName": { "type": "string", "maxLength": 255 },
+        "fileSize": { "type": "string", "maxLength": 64 },
+        "disposisi": { "type": "array", "description": "Bounded list of up to 50 disposition entries." },
+        "allowedRecipients": { "type": "array", "description": "Bounded list of up to 10 secret letter recipient labels." },
+        "workflow": { "type": "object", "description": "Sinode GMIT incoming letter workflow state object." },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "noSurat",
+        "asalSurat",
+        "perihal",
+        "tanggalSurat",
+        "tanggalDiterima",
+        "sifat",
+        "ringkasan",
+        "updatedAt"
+      ]
+    },
+    "SuratKeluar": {
+      "title": "SuratKeluar",
+      "description": "Outgoing official letter record managed through typing, Ka. UPP review, and archiving.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "noSurat": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "penerima": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "perihal": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "tanggalSurat": { "type": "string", "maxLength": 40 },
+        "tanggalDikirim": { "type": "string", "maxLength": 40 },
+        "sifat": {
+          "type": "string",
+          "enum": ["SANGAT_RAHASIA", "RAHASIA", "PENTING", "BIASA"]
+        },
+        "ringkasan": { "type": "string", "maxLength": 50000 },
+        "status": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "MENUNGGU_PEMERIKSAAN",
+            "PERLU_REVISI",
+            "SELESAI_DIPERIKSA",
+            "DIKIRIM",
+            "DIARSIPKAN"
+          ]
+        },
+        "fileUrl": { "type": "string", "maxLength": 900000 },
+        "fileName": { "type": "string", "maxLength": 255 },
+        "fileSize": { "type": "string", "maxLength": 64 },
+        "pembuatId": { "type": "string", "maxLength": 128 },
+        "adminPengetikLabel": { "type": "string", "maxLength": 120 },
+        "suratMasukId": { "type": "string", "maxLength": 128 },
+        "disposisiId": { "type": "string", "maxLength": 128 },
+        "diperiksaOleh": { "type": "string", "maxLength": 200 },
+        "tanggalDiperiksa": { "type": "string", "maxLength": 40 },
+        "catatanPemeriksaanUpp": { "type": "string", "maxLength": 2000 },
+        "noArsip": { "type": "string", "maxLength": 120 },
+        "tanggalDiarsipkan": { "type": "string", "maxLength": 40 },
+        "diarsipkanOleh": { "type": "string", "maxLength": 200 },
+        "ttdType": { "type": "string", "maxLength": 80 },
+        "customPimpinan1Id": { "type": "string", "maxLength": 128 },
+        "customPimpinan2Id": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "noSurat",
+        "penerima",
+        "perihal",
+        "tanggalSurat",
+        "tanggalDikirim",
+        "sifat",
+        "ringkasan",
+        "status",
+        "updatedAt"
+      ]
+    },
+    "StaffAccount": {
+      "title": "StaffAccount",
+      "description": "Sinode GMIT staff/officer account profile including role and NIP (PII-isolated).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "username": { "type": "string", "maxLength": 80 },
+        "role": { "type": "string", "enum": ["ADMIN", "PIMPINAN", "STAF"] },
+        "workflowRole": { "type": "string", "maxLength": 60 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 250 },
+        "avatar": { "type": "string", "maxLength": 500 },
+        "nip": { "type": "string", "maxLength": 60 },
+        "password": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["AKTIF", "NON_AKTIF"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "name", "role", "title", "updatedAt"]
+    },
+    "MenuPermission": {
+      "title": "MenuPermission",
+      "description": "Role-based navigation visibility rule per menu module.",
+      "type": "object",
+      "properties": {
+        "menuId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 400 },
+        "roles": { "type": "array", "description": "Bounded list of allowed UserRole values (up to 10)." },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["menuId", "ownerUid", "label", "description", "roles", "updatedAt"]
+    },
+    "StaffMemo": {
+      "title": "StaffMemo",
+      "description": "Internal dashboard announcement or staff memo.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "senderTitle": { "type": "string", "maxLength": 250 },
+        "recipientId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "recipientName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 250 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "priority": { "type": "string", "enum": ["BIASA", "PENTING", "URGENT"] },
+        "timestamp": { "type": "string", "maxLength": 80 },
+        "isReadBy": { "type": "array", "description": "Bounded list of up to 50 user IDs who read the memo." },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "senderId",
+        "senderName",
+        "senderTitle",
+        "recipientId",
+        "recipientName",
+        "title",
+        "message",
+        "priority",
+        "timestamp",
+        "updatedAt"
+      ]
+    },
+    "UserReminder": {
+      "title": "UserReminder",
+      "description": "Custom schedule reminder created in Notification Center.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "suratId": { "type": "string", "maxLength": 128 },
+        "suratNo": { "type": "string", "maxLength": 160 },
+        "suratPerihal": { "type": "string", "maxLength": 500 },
+        "note": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "reminderDate": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "reminderTime": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "maxLength": 60 },
+        "isTriggered": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "userId",
+        "note",
+        "reminderDate",
+        "createdAt",
+        "isTriggered",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminAccount" },
+      "description": "Trusted administrator directory keyed by Firebase Auth UID."
+    },
+    "/surat_masuk/{suratMasukId}": {
+      "schema": { "$ref": "#/entities/SuratMasuk" },
+      "description": "Permanent cloud store of incoming letters, dispositions, and workflow states."
+    },
+    "/surat_keluar/{suratKeluarId}": {
+      "schema": { "$ref": "#/entities/SuratKeluar" },
+      "description": "Permanent cloud store of outgoing letters and approval/archive metadata."
+    },
+    "/staff_accounts/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffAccount" },
+      "description": "PII-protected institutional user/staff directory."
+    },
+    "/menu_permissions/{menuId}": {
+      "schema": { "$ref": "#/entities/MenuPermission" },
+      "description": "Permanent store of role-based menu access controls."
+    },
+    "/staff_memos/{memoId}": {
+      "schema": { "$ref": "#/entities/StaffMemo" },
+      "description": "Internal announcements and memos shared across the office."
+    },
+    "/user_reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/UserReminder" },
+      "description": "User-owned agenda reminders linked to incoming letters."
+    }
+  }
+}

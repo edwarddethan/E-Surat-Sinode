@@ -1,0 +1,371 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'edwarddethan09@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOwner(ownerUid) {
+      return isVerifiedUser() && ownerUid == request.auth.uid;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // 3. Entity Validation Blueprints (Create + Update)
+    function isValidSuratMasuk(data) {
+      return data.keys().hasAll([
+        'id', 'ownerUid', 'noSurat', 'asalSurat', 'perihal',
+        'tanggalSurat', 'tanggalDiterima', 'sifat', 'ringkasan', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'ownerUid', 'noAgenda', 'noSurat', 'asalSurat', 'penerima', 'perihal',
+        'tanggalSurat', 'tanggalDiterima', 'sifat', 'ringkasan',
+        'fileUrl', 'fileName', 'fileSize', 'disposisi', 'allowedRecipients', 'workflow', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.ownerUid) &&
+      data.noSurat is string && data.noSurat.size() >= 1 && data.noSurat.size() <= 160 &&
+      data.asalSurat is string && data.asalSurat.size() >= 1 && data.asalSurat.size() <= 300 &&
+      data.perihal is string && data.perihal.size() >= 1 && data.perihal.size() <= 500 &&
+      data.tanggalSurat is string && data.tanggalSurat.size() <= 40 &&
+      data.tanggalDiterima is string && data.tanggalDiterima.size() <= 40 &&
+      data.sifat in ['SANGAT_RAHASIA', 'RAHASIA', 'PENTING', 'BIASA'] &&
+      data.ringkasan is string && data.ringkasan.size() <= 20000 &&
+      data.updatedAt == request.time &&
+      isOptionalString(data, 'noAgenda', 120) &&
+      isOptionalString(data, 'penerima', 300) &&
+      isOptionalString(data, 'fileUrl', 900000) &&
+      isOptionalString(data, 'fileName', 255) &&
+      isOptionalString(data, 'fileSize', 64) &&
+      (!('disposisi' in data) || (data.disposisi is list && data.disposisi.size() <= 50 && (data.disposisi.size() == 0 || data.disposisi[0] is map))) &&
+      (!('allowedRecipients' in data) || (data.allowedRecipients is list && data.allowedRecipients.size() <= 10 && (data.allowedRecipients.size() == 0 || data.allowedRecipients[0] is string))) &&
+      (!('workflow' in data) || (data.workflow is map && data.workflow.keys().size() <= 30));
+    }
+
+    function isValidSuratKeluar(data) {
+      return data.keys().hasAll([
+        'id', 'ownerUid', 'noSurat', 'penerima', 'perihal',
+        'tanggalSurat', 'tanggalDikirim', 'sifat', 'ringkasan', 'status', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'ownerUid', 'noSurat', 'penerima', 'perihal',
+        'tanggalSurat', 'tanggalDikirim', 'sifat', 'ringkasan', 'status',
+        'fileUrl', 'fileName', 'fileSize', 'pembuatId', 'adminPengetikLabel',
+        'suratMasukId', 'disposisiId', 'diperiksaOleh', 'tanggalDiperiksa',
+        'catatanPemeriksaanUpp', 'noArsip', 'tanggalDiarsipkan', 'diarsipkanOleh',
+        'ttdType', 'customPimpinan1Id', 'customPimpinan2Id', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.ownerUid) &&
+      data.noSurat is string && data.noSurat.size() >= 1 && data.noSurat.size() <= 160 &&
+      data.penerima is string && data.penerima.size() >= 1 && data.penerima.size() <= 300 &&
+      data.perihal is string && data.perihal.size() >= 1 && data.perihal.size() <= 500 &&
+      data.tanggalSurat is string && data.tanggalSurat.size() <= 40 &&
+      data.tanggalDikirim is string && data.tanggalDikirim.size() <= 40 &&
+      data.sifat in ['SANGAT_RAHASIA', 'RAHASIA', 'PENTING', 'BIASA'] &&
+      data.ringkasan is string && data.ringkasan.size() <= 50000 &&
+      data.status in ['DRAFT', 'MENUNGGU_PEMERIKSAAN', 'PERLU_REVISI', 'SELESAI_DIPERIKSA', 'DIKIRIM', 'DIARSIPKAN'] &&
+      data.updatedAt == request.time &&
+      isOptionalString(data, 'fileUrl', 900000) &&
+      isOptionalString(data, 'fileName', 255) &&
+      isOptionalString(data, 'fileSize', 64) &&
+      isOptionalString(data, 'pembuatId', 128) &&
+      isOptionalString(data, 'adminPengetikLabel', 120) &&
+      isOptionalString(data, 'suratMasukId', 128) &&
+      isOptionalString(data, 'disposisiId', 128) &&
+      isOptionalString(data, 'diperiksaOleh', 200) &&
+      isOptionalString(data, 'tanggalDiperiksa', 40) &&
+      isOptionalString(data, 'catatanPemeriksaanUpp', 2000) &&
+      isOptionalString(data, 'noArsip', 120) &&
+      isOptionalString(data, 'tanggalDiarsipkan', 40) &&
+      isOptionalString(data, 'diarsipkanOleh', 200) &&
+      isOptionalString(data, 'ttdType', 80) &&
+      isOptionalString(data, 'customPimpinan1Id', 128) &&
+      isOptionalString(data, 'customPimpinan2Id', 128);
+    }
+
+    function isValidStaffAccount(data) {
+      return data.keys().hasAll([
+        'id', 'ownerUid', 'name', 'role', 'title', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'ownerUid', 'name', 'username', 'role', 'workflowRole',
+        'title', 'avatar', 'nip', 'password', 'status', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.ownerUid) &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+      data.role in ['ADMIN', 'PIMPINAN', 'STAF'] &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 250 &&
+      data.updatedAt == request.time &&
+      isOptionalString(data, 'username', 80) &&
+      isOptionalString(data, 'workflowRole', 60) &&
+      isOptionalString(data, 'avatar', 500) &&
+      isOptionalString(data, 'nip', 60) &&
+      isOptionalString(data, 'password', 160) &&
+      (!('status' in data) || data.status in ['AKTIF', 'NON_AKTIF']);
+    }
+
+    function isValidMenuPermission(data) {
+      return data.keys().hasAll([
+        'menuId', 'ownerUid', 'label', 'description', 'roles', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'menuId', 'ownerUid', 'label', 'description', 'roles', 'updatedAt'
+      ]) &&
+      isValidId(data.menuId) &&
+      isValidId(data.ownerUid) &&
+      data.label is string && data.label.size() >= 1 && data.label.size() <= 120 &&
+      data.description is string && data.description.size() <= 400 &&
+      data.roles is list && data.roles.size() <= 10 && (data.roles.size() == 0 || data.roles[0] is string) &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidStaffMemo(data) {
+      return data.keys().hasAll([
+        'id', 'ownerUid', 'senderId', 'senderName', 'senderTitle',
+        'recipientId', 'recipientName', 'title', 'message', 'priority', 'timestamp', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'ownerUid', 'senderId', 'senderName', 'senderTitle',
+        'recipientId', 'recipientName', 'title', 'message', 'priority', 'timestamp', 'isReadBy', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.ownerUid) &&
+      data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+      data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 200 &&
+      data.senderTitle is string && data.senderTitle.size() <= 250 &&
+      data.recipientId is string && data.recipientId.size() >= 1 && data.recipientId.size() <= 128 &&
+      data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 200 &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 250 &&
+      data.message is string && data.message.size() >= 1 && data.message.size() <= 4000 &&
+      data.priority in ['BIASA', 'PENTING', 'URGENT'] &&
+      data.timestamp is string && data.timestamp.size() <= 80 &&
+      data.updatedAt == request.time &&
+      (!('isReadBy' in data) || (data.isReadBy is list && data.isReadBy.size() <= 50 && (data.isReadBy.size() == 0 || data.isReadBy[0] is string)));
+    }
+
+    function isValidUserReminder(data) {
+      return data.keys().hasAll([
+        'id', 'ownerUid', 'userId', 'note', 'reminderDate', 'createdAt', 'isTriggered', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'ownerUid', 'userId', 'suratId', 'suratNo', 'suratPerihal',
+        'note', 'reminderDate', 'reminderTime', 'createdAt', 'isTriggered', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.ownerUid) &&
+      data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+      data.note is string && data.note.size() >= 1 && data.note.size() <= 1000 &&
+      data.reminderDate is string && data.reminderDate.size() >= 1 && data.reminderDate.size() <= 40 &&
+      data.createdAt is string && data.createdAt.size() <= 60 &&
+      data.isTriggered is bool &&
+      data.updatedAt == request.time &&
+      isOptionalString(data, 'suratId', 128) &&
+      isOptionalString(data, 'suratNo', 160) &&
+      isOptionalString(data, 'suratPerihal', 500) &&
+      isOptionalString(data, 'reminderTime', 20);
+    }
+
+    // 4. Collection Match Blocks
+    match /test/{docId} {
+      allow get: if isSignedIn() && docId == 'connection';
+      allow list, write: if false;
+    }
+
+    match /admins/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    match /surat_masuk/{suratMasukId} {
+      allow get: if isValidId(suratMasukId) && (isAdmin() || isOwner(existing().ownerUid));
+      allow list: if isAdmin() || isOwner(existing().ownerUid);
+      allow create: if isVerifiedUser() &&
+        isValidId(suratMasukId) &&
+        isValidSuratMasuk(incoming()) &&
+        incoming().id == suratMasukId &&
+        incoming().ownerUid == request.auth.uid;
+      allow update: if isVerifiedUser() &&
+        isValidId(suratMasukId) &&
+        isValidSuratMasuk(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid && (
+          isAdmin() || (
+            isOwner(existing().ownerUid) && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['disposisi', 'workflow', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'noAgenda', 'noSurat', 'asalSurat', 'penerima', 'perihal',
+                'tanggalSurat', 'tanggalDiterima', 'sifat', 'ringkasan',
+                'fileUrl', 'fileName', 'fileSize', 'disposisi', 'allowedRecipients', 'workflow', 'updatedAt'
+              ])
+            )
+          )
+        );
+      allow delete: if isValidId(suratMasukId) && (isAdmin() || isOwner(existing().ownerUid));
+    }
+
+    match /surat_keluar/{suratKeluarId} {
+      allow get: if isValidId(suratKeluarId) && (isAdmin() || isOwner(existing().ownerUid));
+      allow list: if isAdmin() || isOwner(existing().ownerUid);
+      allow create: if isVerifiedUser() &&
+        isValidId(suratKeluarId) &&
+        isValidSuratKeluar(incoming()) &&
+        incoming().id == suratKeluarId &&
+        incoming().ownerUid == request.auth.uid;
+      allow update: if isVerifiedUser() &&
+        isValidId(suratKeluarId) &&
+        isValidSuratKeluar(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid && (
+          isAdmin() || (
+            existing().status != 'DIARSIPKAN' &&
+            isOwner(existing().ownerUid) && (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'tanggalDikirim', 'tanggalDiperiksa', 'diperiksaOleh',
+                'catatanPemeriksaanUpp', 'noArsip', 'tanggalDiarsipkan', 'diarsipkanOleh', 'updatedAt'
+              ]) ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'noSurat', 'penerima', 'perihal', 'tanggalSurat', 'tanggalDikirim',
+                'sifat', 'ringkasan', 'status', 'fileUrl', 'fileName', 'fileSize',
+                'pembuatId', 'adminPengetikLabel', 'suratMasukId', 'disposisiId',
+                'diperiksaOleh', 'tanggalDiperiksa', 'catatanPemeriksaanUpp',
+                'noArsip', 'tanggalDiarsipkan', 'diarsipkanOleh',
+                'ttdType', 'customPimpinan1Id', 'customPimpinan2Id', 'updatedAt'
+              ])
+            )
+          )
+        );
+      allow delete: if isValidId(suratKeluarId) && (isAdmin() || (existing().status != 'DIARSIPKAN' && isOwner(existing().ownerUid)));
+    }
+
+    match /staff_accounts/{staffId} {
+      allow get: if isValidId(staffId) && (isAdmin() || isOwner(existing().ownerUid));
+      allow list: if isAdmin() || isOwner(existing().ownerUid);
+      allow create: if isVerifiedUser() &&
+        isValidId(staffId) &&
+        isValidStaffAccount(incoming()) &&
+        incoming().id == staffId &&
+        incoming().ownerUid == request.auth.uid && (
+          isAdmin() || incoming().role == 'STAF'
+        );
+      allow update: if isVerifiedUser() &&
+        isValidId(staffId) &&
+        isValidStaffAccount(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid && (
+          isAdmin() || (
+            isOwner(existing().ownerUid) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'username', 'workflowRole', 'title', 'avatar', 'nip', 'password', 'status', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(staffId) && (isAdmin() || isOwner(existing().ownerUid));
+    }
+
+    match /menu_permissions/{menuId} {
+      allow get: if isValidId(menuId) && (isAdmin() || isOwner(existing().ownerUid));
+      allow list: if isAdmin() || isOwner(existing().ownerUid);
+      allow create: if isVerifiedUser() &&
+        isValidId(menuId) &&
+        isValidMenuPermission(incoming()) &&
+        incoming().menuId == menuId &&
+        incoming().ownerUid == request.auth.uid;
+      allow update: if isVerifiedUser() &&
+        isValidId(menuId) &&
+        isValidMenuPermission(incoming()) &&
+        incoming().menuId == existing().menuId &&
+        incoming().ownerUid == existing().ownerUid && (
+          isAdmin() || (
+            isOwner(existing().ownerUid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['label', 'description', 'roles', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(menuId) && (isAdmin() || isOwner(existing().ownerUid));
+    }
+
+    match /staff_memos/{memoId} {
+      allow get: if isValidId(memoId) && (isAdmin() || isOwner(existing().ownerUid));
+      allow list: if isAdmin() || isOwner(existing().ownerUid);
+      allow create: if isVerifiedUser() &&
+        isValidId(memoId) &&
+        isValidStaffMemo(incoming()) &&
+        incoming().id == memoId &&
+        incoming().ownerUid == request.auth.uid;
+      allow update: if isVerifiedUser() &&
+        isValidId(memoId) &&
+        isValidStaffMemo(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid && (
+          isAdmin() || (
+            isOwner(existing().ownerUid) && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['isReadBy', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'recipientId', 'recipientName', 'title', 'message', 'priority', 'isReadBy', 'updatedAt'
+              ])
+            )
+          )
+        );
+      allow delete: if isValidId(memoId) && (isAdmin() || isOwner(existing().ownerUid));
+    }
+
+    match /user_reminders/{reminderId} {
+      allow get: if isValidId(reminderId) && (isAdmin() || isOwner(existing().ownerUid));
+      allow list: if isAdmin() || isOwner(existing().ownerUid);
+      allow create: if isVerifiedUser() &&
+        isValidId(reminderId) &&
+        isValidUserReminder(incoming()) &&
+        incoming().id == reminderId &&
+        incoming().ownerUid == request.auth.uid;
+      allow update: if isVerifiedUser() &&
+        isValidId(reminderId) &&
+        isValidUserReminder(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid && (
+          isAdmin() || (
+            isOwner(existing().ownerUid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'note', 'reminderDate', 'reminderTime', 'isTriggered', 'suratId', 'suratNo', 'suratPerihal', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(reminderId) && (isAdmin() || isOwner(existing().ownerUid));
+    }
+  }
+}
