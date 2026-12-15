@@ -162,6 +162,15 @@ export const googleSignIn = async (): Promise<{ user: FirebaseUser; accessToken:
       );
     }
 
+    if (code === 'auth/unauthorized-domain') {
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'domain ini';
+      throw new AuthSignInError(
+        `Domain "${host}" belum terdaftar di Firebase Authorized Domains. Tambahkan "${host}" pada Firebase Console > Authentication > Settings > Authorized domains.`,
+        code,
+        false
+      );
+    }
+
     throw new AuthSignInError(
       error?.message || 'Terjadi kesalahan saat menghubungkan akun Google Drive.',
       code,

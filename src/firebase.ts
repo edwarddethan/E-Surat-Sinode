@@ -121,6 +121,14 @@ export async function signInWithGoogleForCloud(): Promise<FirebaseUser> {
         false
       );
     }
+    if (code === 'auth/unauthorized-domain') {
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'domain ini';
+      throw new CloudAuthError(
+        `Domain "${host}" belum terdaftar di Firebase Authorized Domains. Tambahkan "${host}" pada Firebase Console > Authentication > Settings > Authorized domains.`,
+        code,
+        false
+      );
+    }
     throw new CloudAuthError(
       error?.message || 'Gagal menghubungkan akun Google untuk penyimpanan cloud.',
       code,
